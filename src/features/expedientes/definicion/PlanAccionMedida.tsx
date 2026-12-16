@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 const PlanAccionMedida = () => {
+    const { alert, confirm } = useAlert();
     const { medidaId, expedienteId, ingresoId } = useParams<{ medidaId: string; expedienteId: string; ingresoId: string }>();
     const navigate = useNavigate();
     const [medida, setMedida] = useState<any>(null);
@@ -83,7 +85,7 @@ const PlanAccionMedida = () => {
             }
         } catch (error) {
             console.error('Error saving action', error);
-            alert('Error al guardar acción');
+            await alert('Error al guardar acción');
         } finally {
             setSaving(false);
         }
@@ -100,7 +102,7 @@ const PlanAccionMedida = () => {
     };
 
     const handleDeleteMedida = async () => {
-        if (!window.confirm('¿Está seguro de que desea eliminar esta medida? Esta acción eliminará también todas las acciones vinculadas y no se puede deshacer.')) return;
+        if (!(await confirm('¿Está seguro de que desea eliminar esta medida? Esta acción eliminará también todas las acciones vinculadas y no se puede deshacer.', { danger: true, confirmText: 'Eliminar' }))) return;
 
         try {
             // Delete related data first
@@ -128,18 +130,18 @@ const PlanAccionMedida = () => {
             navigate(`/expedientes/${expedienteId}/definicion/${ingresoId}`);
         } catch (error) {
             console.error('Error deleting measure:', error);
-            alert('Error al eliminar la medida.');
+            await alert('Error al eliminar la medida.');
         }
     };
 
     const handleDeleteAccion = async (accionId: number) => {
-        if (!window.confirm('¿Eliminar esta acción del plan?')) return;
+        if (!(await confirm('¿Eliminar esta acción del plan?', { danger: true, confirmText: 'Eliminar' }))) return;
         try {
             await supabase.from('medidas_acciones').delete().eq('id', accionId);
             setAcciones(prev => prev.filter(a => a.id !== accionId));
         } catch (error) {
             console.error(error);
-            alert('Error al eliminar la acción');
+            await alert('Error al eliminar la acción');
         }
     };
 

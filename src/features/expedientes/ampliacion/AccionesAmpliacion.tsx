@@ -3,6 +3,7 @@ import { supabase } from '../../../lib/supabase';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 interface AccionesProps {
     ingreso: any;
@@ -11,6 +12,7 @@ interface AccionesProps {
 }
 
 const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, onUpdated }) => {
+    const { alert } = useAlert();
     const [intervenciones, setIntervenciones] = useState<any[]>([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -225,7 +227,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
 
     const handleSavePlan = async () => {
         if (!editPlanData.objetivos || !editPlanData.estrategias) {
-            alert('Por favor complete objetivos y estrategias.');
+            await alert('Por favor complete objetivos y estrategias.');
             return;
         }
 
@@ -263,7 +265,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
             onUpdated();
         } catch (error: any) {
             console.error('Error updating plan:', error);
-            alert('Error al guardar: ' + error.message);
+            await alert('Error al guardar: ' + error.message);
         } finally {
             setIsSavingPlan(false);
         }
@@ -271,7 +273,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
 
     const handleSaveIntervencion = async () => {
         if (!newIntervencion.entrevistado_nombre || !newIntervencion.registro) {
-            alert('Por favor complete el nombre y el registro.');
+            await alert('Por favor complete el nombre y el registro.');
             return;
         }
 
@@ -446,7 +448,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
             });
             void fetchIntervenciones();
         } catch (error: any) {
-            alert('Error al guardar: ' + error.message);
+            await alert('Error al guardar: ' + error.message);
         } finally {
             setIsSaving(false);
         }

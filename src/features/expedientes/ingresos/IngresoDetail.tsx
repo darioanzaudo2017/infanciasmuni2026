@@ -10,6 +10,7 @@ import Breadcrumbs from '../../../components/ui/Breadcrumbs';
 import Button from '../../../components/ui/Button';
 import { buscarVinculacionPorDni } from '../../../services/vinculacionService';
 import EmailNotificationModal from './EmailNotificationModal';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 const MOTIVO_CESE_LABELS: Record<string, string> = {
     restitucion_integral: 'Restitución integral de los derechos vulnerados',
@@ -73,6 +74,7 @@ interface IngresoDetalle {
 }
 
 const IngresoDetail = () => {
+    const { alert, confirm } = useAlert();
     const { ingresoId } = useParams<{ expedienteId: string; ingresoId: string }>();
     const navigate = useNavigate();
     const [ingreso, setIngreso] = useState<IngresoDetalle | null>(null);
@@ -127,7 +129,7 @@ const IngresoDetail = () => {
             setIsOrigenModalOpen(false);
         } catch (error: any) {
             console.error('Error al guardar origen de consulta adicional:', error);
-            alert('Error al guardar: ' + (error.message || 'Error desconocido'));
+            await alert('Error al guardar: ' + (error.message || 'Error desconocido'));
         } finally {
             setIsSavingOrigen(false);
         }
@@ -344,7 +346,7 @@ const IngresoDetail = () => {
             setIsResponsablesModalOpen(false);
         } catch (error: any) {
             console.error('Error al guardar responsables:', error);
-            alert('Error al guardar: ' + (error.message || 'Error desconocido'));
+            await alert('Error al guardar: ' + (error.message || 'Error desconocido'));
         } finally {
             setIsSavingResponsables(false);
         }
@@ -376,8 +378,8 @@ const IngresoDetail = () => {
 
         if (nextStage) {
             const nextStageName = stageDisplayNames[nextStage] || nextStage;
-            const confirm = window.confirm(`¿Está seguro que desea finalizar la etapa de ${currentStageName} y avanzar a la etapa de ${nextStageName}?`);
-            if (confirm) {
+            const confirmado = await confirm(`¿Está seguro que desea finalizar la etapa de ${currentStageName} y avanzar a la etapa de ${nextStageName}?`, { confirmText: 'Finalizar etapa' });
+            if (confirmado) {
                 try {
                     const { data: { user } } = await supabase.auth.getUser();
                     const { error } = await supabase
@@ -400,11 +402,11 @@ const IngresoDetail = () => {
                         datos_nuevos: { etapa: nextStage }
                     });
 
-                    alert('Etapa avanzada correctamente');
+                    await alert('Etapa avanzada correctamente');
                     window.location.reload(); // Recargar para ver cambios
                 } catch (err: any) {
                     console.error('Error al avanzar etapa:', err);
-                    alert(`Error: ${err.message || 'No se pudo avanzar la etapa'}`);
+                    await alert(`Error: ${err.message || 'No se pudo avanzar la etapa'}`);
                 }
             }
         }
@@ -451,13 +453,13 @@ const IngresoDetail = () => {
 
             if (discoveredCount > 0) {
                 setIngreso({ ...ingreso, grupo_familiar: updatedFamily });
-                alert(`Se detectaron y vincularon ${discoveredCount} familiares con expedientes activos.`);
+                await alert(`Se detectaron y vincularon ${discoveredCount} familiares con expedientes activos.`);
             } else {
-                alert('No se detectaron nuevos vínculos para los integrantes del grupo familiar.');
+                await alert('No se detectaron nuevos vínculos para los integrantes del grupo familiar.');
             }
         } catch (err) {
             console.error('Error discovering links:', err);
-            alert('Ocurrió un error al procesar los vínculos.');
+            await alert('Ocurrió un error al procesar los vínculos.');
         } finally {
             setIsDiscoveringLinks(false);
         }
@@ -621,10 +623,10 @@ const handleFileUpload = async () => {
         setIngreso(prev => prev ? { ...prev, documentos: refreshedDocs || [] } : null);
         setIsUploadModalOpen(false);
         setPendingFiles([]);
-        alert('Documentos subidos con éxito');
+        await alert('Documentos subidos con éxito');
     } catch (error) {
         console.error('Error al subir archivos:', error);
-        alert('Error al subir los archivos. Verifique su conexión.');
+        await alert('Error al subir los archivos. Verifique su conexión.');
     } finally {
         setIsUploading(false);
     }

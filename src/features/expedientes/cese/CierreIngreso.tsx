@@ -4,8 +4,10 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
 import Button from '../../../components/ui/Button';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 const CierreIngreso = () => {
+    const { alert } = useAlert();
     const { expedienteId, ingresoId } = useParams<{ expedienteId: string; ingresoId: string }>();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
@@ -145,7 +147,7 @@ const CierreIngreso = () => {
                     updated_at: new Date().toISOString()
                 }).eq('id', parseInt(ingresoId));
 
-                alert('Datos de cese y borrador SENAF guardados correctamente. Proceda a completar la elevación.');
+                await alert('Datos de cese y borrador SENAF guardados correctamente. Proceda a completar la elevación.');
                 navigate(`/expedientes/${expedienteId}/senaf/${ingresoId}`);
             } else {
                 // 4. Close Case for other reasons
@@ -161,7 +163,7 @@ const CierreIngreso = () => {
                     updated_at: new Date().toISOString()
                 }).eq('id', parseInt(expedienteId || '0'));
 
-                alert('Cierre registrado correctamente. El caso y el expediente han sido finalizados.');
+                await alert('Cierre registrado correctamente. El caso y el expediente han sido finalizados.');
                 navigate(`/expedientes`);
             }
 
@@ -178,7 +180,7 @@ const CierreIngreso = () => {
 
         } catch (error) {
             console.error(error);
-            alert('Error al registrar el cierre');
+            await alert('Error al registrar el cierre');
         } finally {
             setIsSaving(false);
         }

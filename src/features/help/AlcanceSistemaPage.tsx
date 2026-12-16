@@ -9,6 +9,7 @@ export interface UserProfile {
     activo: boolean;
     zona_id: number | null;
     servicio_proteccion_id: number | null;
+    acceso_expira_at?: string | null;
     usuarios_roles?: {
         rol_id: number;
         roles: {
@@ -27,7 +28,8 @@ const AlcanceSistemaPage: React.FC = () => {
     const [users, setUsers] = useState<UserProfile[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
-    const [activeTab, setActiveTab] = useState<'directorio' | 'alcance' | 'roles' | 'seguridad'>('directorio');
+    const [activeTab, setActiveTab] = useState<'directorio' | 'alcance' | 'roles' | 'seguridad' | 'tutorial'>('directorio');
+    const [lightboxImg, setLightboxImg] = useState<string | null>(null);
     const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
 
     useEffect(() => {
@@ -40,6 +42,9 @@ const AlcanceSistemaPage: React.FC = () => {
                     .eq('id', user.id)
                     .maybeSingle();
                 setCurrentUserProfile(profile);
+                if (profile?.usuarios_roles?.[0]?.roles?.nombre === 'Consulta') {
+                    setActiveTab('roles');
+                }
             }
         };
         void fetchCurrentUser();
@@ -119,6 +124,30 @@ const AlcanceSistemaPage: React.FC = () => {
                 </div>
             </div>
 
+            {/* Banner de vigencia para usuarios de Consulta (acceso temporal de solo lectura) */}
+            {userRole === 'Consulta' && (
+                <div className="p-5 bg-secondary/10 border border-secondary/30 rounded-2xl flex flex-col md:flex-row md:items-center gap-3 md:justify-between">
+                    <div className="flex items-start gap-3">
+                        <span className="material-symbols-outlined text-secondary text-2xl">visibility</span>
+                        <div>
+                            <p className="font-bold text-[#111818] dark:text-white">Tenés un acceso de solo lectura (Consulta)</p>
+                            <p className="text-sm text-[#638888] dark:text-[#a3bdbd]">
+                                Podés ver información del SPD asignado, pero no podés crear, editar ni eliminar nada en ningún lugar del sistema.
+                            </p>
+                        </div>
+                    </div>
+                    {currentUserProfile?.acceso_expira_at && (() => {
+                        const diasRestantes = Math.ceil((new Date(currentUserProfile.acceso_expira_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                        const vencido = diasRestantes <= 0;
+                        return (
+                            <div className={`shrink-0 px-4 py-2 rounded-xl text-sm font-bold text-center ${vencido ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' : 'bg-white dark:bg-zinc-900 text-secondary border border-secondary/20'}`}>
+                                {vencido ? 'Tu acceso ya venció' : `Tu acceso vence en ${diasRestantes} día${diasRestantes === 1 ? '' : 's'}`}
+                            </div>
+                        );
+                    })()}
+                </div>
+            )}
+
             {/* Breadcrumbs */}
             <Breadcrumbs
                 items={[
@@ -167,6 +196,16 @@ const AlcanceSistemaPage: React.FC = () => {
                 >
                     <span className="material-symbols-outlined text-lg">admin_panel_settings</span>
                     Seguridad y Privacidad
+                </button>
+                <button
+                    onClick={() => setActiveTab('tutorial')}
+                    className={`flex items-center gap-2 px-5 py-3 rounded-lg text-sm font-bold transition-all duration-300 ${activeTab === 'tutorial'
+                            ? 'bg-white dark:bg-zinc-900 text-primary dark:text-white shadow-md shadow-slate-200/50 dark:shadow-none'
+                            : 'text-[#60708a] hover:text-[#004884] dark:hover:text-white hover:bg-white/50 dark:hover:bg-zinc-800'
+                        }`}
+                >
+                    <span className="material-symbols-outlined text-lg">school</span>
+                    Tutorial: Carga de un Caso
                 </button>
             </div>
 
@@ -217,6 +256,8 @@ const AlcanceSistemaPage: React.FC = () => {
                                         <span> Como tienes acceso de <strong>Administrador</strong>, estás visualizando la lista global de usuarios en el sistema.</span>
                                     ) : userRole === 'Coordinador' ? (
                                         <span> Como eres <strong>Coordinador</strong>, solo puedes ver a los profesionales y usuarios vinculados a tu misma <strong>Zona de Jurisdicción</strong>. Los usuarios de otras zonas están completamente ocultos para garantizar la compartimentación de datos.</span>
+                                    ) : userRole === 'Consulta' ? (
+                                        <span> Como tenés un acceso de <strong>Consulta</strong> (solo lectura), ves únicamente tu propio perfil. No tenés visibilidad sobre el resto del equipo, y ninguna acción de escritura está disponible para tu usuario en ninguna pantalla del sistema.</span>
                                     ) : (
                                         <span> Como eres <strong>Profesional</strong>, solo ves a los miembros de tu propio <strong>Servicio de Protección de Derechos (SPD)</strong> asignado o tu propio perfil para asegurar el máximo secreto profesional y privacidad de datos.</span>
                                     )}
@@ -404,7 +445,41 @@ const AlcanceSistemaPage: React.FC = () => {
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                            {/* Card Consulta */}
+                            <div className="flex flex-col h-full bg-slate-50 dark:bg-zinc-800/40 border border-slate-100 dark:border-zinc-800 rounded-2xl p-6 relative overflow-hidden">
+                                <div className="absolute right-0 top-0 w-24 h-24 bg-secondary/5 rounded-bl-full pointer-events-none"></div>
+                                <div className="flex items-center gap-3 mb-4">
+                                    <div className="size-12 rounded-xl bg-secondary/10 text-secondary flex items-center justify-center">
+                                        <span className="material-symbols-outlined text-2xl select-none">visibility</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] text-secondary font-bold uppercase tracking-wider bg-secondary/5 px-2 py-0.5 rounded-md">Acceso temporal</span>
+                                        <h4 className="text-lg font-bold text-slate-800 dark:text-white leading-tight">Consulta (Solo Lectura)</h4>
+                                    </div>
+                                </div>
+                                <p className="text-xs text-[#658686] dark:text-[#a0b0b0] mb-6 leading-relaxed">
+                                    Pensado para compartir acceso temporal con alguien externo al equipo habitual (ej. una auditoría o una demostración), sin riesgo de que modifique nada.
+                                </p>
+                                <div className="mt-auto space-y-3">
+                                    <h5 className="text-xs font-bold uppercase tracking-wider text-slate-400">¿Qué puede hacer?</h5>
+                                    <ul className="text-sm space-y-2 text-slate-600 dark:text-zinc-300">
+                                        <li className="flex items-start gap-2">
+                                            <span className="material-symbols-outlined text-sm text-green-500 mt-0.5">check_circle</span>
+                                            <span>Ver los expedientes del <strong>SPD asignado</strong>, igual que un Profesional.</span>
+                                        </li>
+                                        <li className="flex items-start gap-2">
+                                            <span className="material-symbols-outlined text-sm text-red-500 mt-0.5">cancel</span>
+                                            <span><strong>No puede crear, editar ni eliminar</strong> absolutamente nada, en ninguna pantalla.</span>
+                                        </li>
+                                        <li className="flex items-start gap-2">
+                                            <span className="material-symbols-outlined text-sm text-red-500 mt-0.5">cancel</span>
+                                            <span>El acceso <strong>vence automáticamente</strong> a los días configurados al crear la cuenta.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+
                             {/* Card Profesional */}
                             <div className="flex flex-col h-full bg-slate-50 dark:bg-zinc-800/40 border border-slate-100 dark:border-zinc-800 rounded-2xl p-6 relative overflow-hidden">
                                 <div className="absolute right-0 top-0 w-24 h-24 bg-emerald-500/5 rounded-bl-full pointer-events-none"></div>
@@ -590,6 +665,152 @@ const AlcanceSistemaPage: React.FC = () => {
                         </div>
                     </div>
                 )}
+
+                {/* 5. TAB: TUTORIAL */}
+                {activeTab === 'tutorial' && (
+                    <div className="space-y-10 animate-fade-in">
+                        <div>
+                            <h3 className="text-xl font-bold text-[#121717] dark:text-white">Tutorial: Carga Completa de un Caso</h3>
+                            <p className="text-sm text-[#658686] dark:text-[#a0b0b0] mt-1 max-w-3xl">
+                                Recorrido visual de las 5 etapas del proceso, desde la recepción de una demanda hasta el cierre de la intervención.
+                                Todas las capturas corresponden a un <strong>caso ficticio de demostración</strong> ("Lucía Tutorial - Caso DEMO"), creado exclusivamente para este instructivo: ningún dato de niños, niñas o familias reales aparece en esta guía.
+                            </p>
+                        </div>
+
+                        {/* Etapa 1 - Recepción */}
+                        <TutorialStage
+                            numero={1}
+                            color="primary"
+                            titulo="Recepción de la Demanda"
+                            descripcion="Se registra la demanda inicial: se busca si el niño/a ya existe en el sistema, se cargan sus datos filiales, el grupo familiar, el motivo de la intervención y los derechos vulnerados detectados. Al finalizar, si se elige 'Abordaje Integral', se abre formalmente el legajo."
+                            onZoom={setLightboxImg}
+                            imagenes={[
+                                { src: '/tutorial/01-recepcion-busqueda.png', caption: 'Paso 0: búsqueda por DNI para evitar duplicar un legajo existente' },
+                                { src: '/tutorial/02-recepcion-datos-asignacion.png', caption: 'Paso 1: datos filiales del niño/a' },
+                                { src: '/tutorial/03-recepcion-grupo-familiar.png', caption: 'Paso 3: grupo familiar / red conviviente' },
+                                { src: '/tutorial/05-recepcion-vulneracion.png', caption: 'Paso 6: derechos vulnerados detectados' },
+                                { src: '/tutorial/06-recepcion-cierre.png', caption: 'Paso 8: decisión inicial (Asesoramiento vs. Abordaje Integral)' },
+                                { src: '/tutorial/08-detalle-caso-recepcion.png', caption: 'Resultado: legajo abierto, listo para avanzar a Ampliación' },
+                            ]}
+                        />
+
+                        {/* Etapa 2 - Ampliación */}
+                        <TutorialStage
+                            numero={2}
+                            color="secondary"
+                            titulo="Ampliación y Verificación de Información"
+                            descripcion="El equipo técnico define objetivos y estrategias de intervención (planificación), asigna profesionales, y luego registra las acciones concretas: entrevistas, visitas domiciliarias y articulaciones institucionales."
+                            onZoom={setLightboxImg}
+                            imagenes={[
+                                { src: '/tutorial/09-ampliacion-planificacion.png', caption: 'Planificación: objetivos, estrategias, plazos y equipo asignado' },
+                                { src: '/tutorial/11-ampliacion-nueva-accion.png', caption: 'Registro de una nueva acción (ej. entrevista con la madre)' },
+                                { src: '/tutorial/10-ampliacion-acciones.png', caption: 'Historial de acciones registradas en esta etapa' },
+                            ]}
+                        />
+
+                        {/* Etapa 3 - Informe Síntesis */}
+                        <TutorialStage
+                            numero={3}
+                            color="primary"
+                            titulo="Informe Síntesis"
+                            descripcion="Con la información reunida, el equipo redacta el fundamento legal y técnico de la medida, la valoración integral de la situación familiar, y las estrategias o próximos pasos sugeridos. El informe se firma por los profesionales intervinientes."
+                            onZoom={setLightboxImg}
+                            imagenes={[
+                                { src: '/tutorial/12-sintesis-fundamentos.png', caption: 'Marco normativo y valoración integral de la situación' },
+                                { src: '/tutorial/13-sintesis-exito.png', caption: 'Informe finalizado: queda versionado en el historial del caso' },
+                            ]}
+                        />
+
+                        {/* Etapa 4 - Definición de Medidas */}
+                        <TutorialStage
+                            numero={4}
+                            color="secondary"
+                            titulo="Definición de Medidas"
+                            descripcion="Se definen las medidas de protección concretas vinculadas a cada derecho vulnerado (por ejemplo, inclusión en un programa educativo o de salud), con un responsable y un plazo de revisión. Cada medida se puede seguir como Pendiente, En Proceso o Completa."
+                            onZoom={setLightboxImg}
+                            imagenes={[
+                                { src: '/tutorial/14-definicion-nueva-medida.png', caption: 'Formulario de una nueva medida de protección' },
+                                { src: '/tutorial/15-definicion-medidas-lista.png', caption: 'Medida registrada, con responsable y plazo de revisión' },
+                            ]}
+                        />
+
+                        {/* Etapa 5 - Cese */}
+                        <TutorialStage
+                            numero={5}
+                            color="primary"
+                            titulo="Cese / Cierre de la Intervención"
+                            descripcion="Cuando las medidas se completan y los derechos quedan restituidos, se formaliza el cierre: se elige el motivo de cese, se resumen los logros alcanzados y se generan el informe y el expediente cerrado."
+                            onZoom={setLightboxImg}
+                            imagenes={[
+                                { src: '/tutorial/16-cese-formulario.png', caption: 'Motivo de cese, logros alcanzados y estado de medidas (100% completas)' },
+                                { src: '/tutorial/17-cese-exito.png', caption: 'Cierre registrado: el caso y el expediente quedan finalizados' },
+                            ]}
+                        />
+                    </div>
+                )}
+            </div>
+
+            {/* Lightbox para ampliar capturas del tutorial */}
+            {lightboxImg && (
+                <div
+                    className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6 cursor-zoom-out"
+                    onClick={() => setLightboxImg(null)}
+                >
+                    <img src={lightboxImg} alt="Captura ampliada" className="max-h-full max-w-full rounded-lg shadow-2xl" />
+                    <button
+                        className="absolute top-5 right-5 text-white bg-white/10 hover:bg-white/20 rounded-full p-2"
+                        onClick={() => setLightboxImg(null)}
+                    >
+                        <span className="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+};
+
+interface TutorialStageProps {
+    numero: number;
+    color: 'primary' | 'secondary';
+    titulo: string;
+    descripcion: string;
+    imagenes: { src: string; caption: string }[];
+    onZoom: (src: string) => void;
+}
+
+const TutorialStage: React.FC<TutorialStageProps> = ({ numero, color, titulo, descripcion, imagenes, onZoom }) => {
+    const colorClasses = color === 'primary'
+        ? 'bg-primary text-white'
+        : 'bg-secondary text-white';
+
+    return (
+        <div className="space-y-4">
+            <div className="flex items-start gap-4">
+                <div className={`size-10 rounded-full ${colorClasses} flex items-center justify-center font-bold text-sm shrink-0`}>
+                    {numero}
+                </div>
+                <div>
+                    <h4 className="text-lg font-bold text-[#121717] dark:text-white">{titulo}</h4>
+                    <p className="text-sm text-[#658686] dark:text-[#a0b0b0] mt-1 max-w-3xl">{descripcion}</p>
+                </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pl-0 sm:pl-14">
+                {imagenes.map((img) => (
+                    <button
+                        key={img.src}
+                        onClick={() => onZoom(img.src)}
+                        className="text-left group border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden bg-slate-50 dark:bg-zinc-800/40 hover:border-primary/40 transition-all"
+                    >
+                        <div className="overflow-hidden">
+                            <img
+                                src={img.src}
+                                alt={img.caption}
+                                className="w-full h-40 object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                            />
+                        </div>
+                        <p className="text-xs text-[#658686] dark:text-[#a0b0b0] p-3 leading-snug">{img.caption}</p>
+                    </button>
+                ))}
             </div>
         </div>
     );

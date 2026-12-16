@@ -16,6 +16,7 @@ import Breadcrumbs from '../../components/ui/Breadcrumbs';
 import { supabase } from '../../lib/supabase';
 import { format } from 'date-fns';
 import { useNotifications } from '../../hooks/useNotifications';
+import { useAlert } from '../../components/ui/AlertModal';
 
 interface ExpedienteRow {
     id: number;
@@ -58,6 +59,7 @@ const normalizarTexto = (texto: string) =>
 const VALID_ESTADOS = ['Activos', 'Cerrados', 'Todos', 'Anulados'];
 
 const ExpedientesList = () => {
+    const { alert } = useAlert();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const urlEstado = searchParams.get('estado');
@@ -188,7 +190,7 @@ const ExpedientesList = () => {
             setMotivoAnulacion('');
             void fetchExpedientes(true); // el total cambió: se vuelve a contar
         } catch (err: any) {
-            alert('Error al anular: ' + err.message);
+            await alert('Error al anular: ' + err.message);
         } finally {
             setSavingAnulacion(false);
         }

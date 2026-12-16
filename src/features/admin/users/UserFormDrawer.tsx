@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import type { UserProfile } from './UserManagementPage';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 interface Role {
     id: number;
@@ -26,6 +27,7 @@ interface UserFormDrawerProps {
 }
 
 const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUserCreated, user }) => {
+    const { alert } = useAlert();
     const [roles, setRoles] = useState<Role[]>([]);
     // Solo un Administrador puede asignar el rol Administrador (ver migración
     // 20261116000004_fix_escalada_privilegios_usuarios.sql). Un Coordinador que intente
@@ -41,6 +43,13 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
     const [copied, setCopied] = useState(false);
     const [sendingResend, setSendingResend] = useState(false);
 
+    // Credenciales del usuario Consulta recién creado (email + password en claro,
+    // para copiar/compartir -- no hay flujo de invitación por mail para este rol).
+    const [showCredentialsModal, setShowCredentialsModal] = useState(false);
+    const [createdPassword, setCreatedPassword] = useState('');
+    const [copiedField, setCopiedField] = useState<'email' | 'password' | null>(null);
+    const [extendingAccess, setExtendingAccess] = useState(false);
+
     // Form State
     const [formData, setFormData] = useState({
         nombre_completo: '',
@@ -48,8 +57,19 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
         rol_id: '',
         zona_id: '',
         servicio_proteccion_id: '',
-        activo: true
+        activo: true,
+        dias_vigencia: '7'
     });
+
+    const generarPassword = () => {
+        // 16 caracteres con mayúscula/minúscula/número/símbolo garantizados
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
+        let pass = '';
+        for (let i = 0; i < 16; i++) {
+            pass += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return pass;
+    };
 
     const fetchData = async () => {
         setLoading(true);
@@ -100,7 +120,8 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                     rol_id: roleId?.toString() || '',
                     zona_id: user.zona_id?.toString() || '',
                     servicio_proteccion_id: user.servicio_proteccion_id?.toString() || '',
-                    activo: user.activo !== undefined ? user.activo : true
+                    activo: user.activo !== undefined ? user.activo : true,
+                    dias_vigencia: '7'
                 });
             } else {
                 setFormData({
@@ -109,9 +130,11 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                     rol_id: '',
                     zona_id: '',
                     servicio_proteccion_id: '',
-                    activo: true
+                    activo: true,
+                    dias_vigencia: '7'
                 });
             }
+            setCreatedPassword('');
         }
     }, [isOpen, user]);
 
@@ -121,7 +144,9 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
 
         try {
             if (user) {
-                // MODO EDICIÓN
+                // MODO EDICIÓN (acceso_expira_at no se toca acá -- se extiende aparte
+                // con el botón "Extender vigencia" para no resetear el plazo por error
+                // al guardar un cambio de nombre/zona/etc.)
                 const { error: updateError } = await supabase
                     .from('usuarios')
                     .update({
@@ -149,8 +174,16 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
 
                 if (roleInsertError) throw roleInsertError;
 
-                alert('Usuario actualizado exitosamente');
+                await alert('Usuario actualizado exitosamente');
             } else {
+                const isConsulta = roleName === 'Consulta';
+                // Para Consulta no hay invitación por mail: se crea con contraseña
+                // directa y se calcula acceso_expira_at a partir de los días elegidos.
+                const passwordAEnviar = isConsulta ? (createdPassword || generarPassword()) : undefined;
+                const expiraAEnviar = isConsulta
+                    ? new Date(Date.now() + parseInt(formData.dias_vigencia || '7') * 24 * 60 * 60 * 1000).toISOString()
+                    : undefined;
+
                 const { data, error } = await supabase.functions.invoke('create-user', {
                     body: {
                         email: formData.email,
@@ -159,7 +192,9 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                         zona_id: formData.zona_id ? parseInt(formData.zona_id) : null,
                         servicio_proteccion_id: formData.servicio_proteccion_id ? parseInt(formData.servicio_proteccion_id) : null,
                         activo: formData.activo,
-                        redirectTo: `${window.location.origin}/set-password`
+                        redirectTo: `${window.location.origin}/set-password`,
+                        password: passwordAEnviar,
+                        acceso_expira_at: expiraAEnviar
                     }
                 });
 
@@ -168,9 +203,17 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                 // Si hubo un error parcial (ej: el usuario se creó pero el link falló)
                 if (data?.error) {
                     console.warn("Error parcial:", data.error);
-                    alert(`Usuario creado, pero hubo un problema: ${data.error}`);
+                    await alert(`Usuario creado, pero hubo un problema: ${data.error}`);
                     if (onUserCreated) onUserCreated();
                     onClose();
+                    return;
+                }
+
+                // Consulta: mostrar email + contraseña en claro para copiar/compartir
+                if (data?.temp_password) {
+                    setCreatedPassword(data.temp_password);
+                    setShowCredentialsModal(true);
+                    if (onUserCreated) onUserCreated();
                     return;
                 }
 
@@ -182,7 +225,7 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                     return; // No cerramos el drawer todavía para que el modal se vea encima o solo
                 }
 
-                alert('Usuario creado exitosamente.');
+                await alert('Usuario creado exitosamente.');
             }
 
             if (onUserCreated) onUserCreated();
@@ -190,9 +233,32 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
         } catch (err: unknown) {
             console.error('Error:', err);
             const message = err instanceof Error ? err.message : JSON.stringify(err);
-            alert('Error al procesar la solicitud: ' + message);
+            await alert('Error al procesar la solicitud: ' + message);
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const handleExtenderVigencia = async () => {
+        if (!user) return;
+        setExtendingAccess(true);
+        try {
+            const nuevaExpiracion = new Date(Date.now() + parseInt(formData.dias_vigencia || '7') * 24 * 60 * 60 * 1000).toISOString();
+            const { error: extendError } = await supabase
+                .from('usuarios')
+                .update({ acceso_expira_at: nuevaExpiracion })
+                .eq('id', user.id);
+
+            if (extendError) throw extendError;
+            user.acceso_expira_at = nuevaExpiracion;
+            await alert(`Acceso extendido hasta ${new Date(nuevaExpiracion).toLocaleDateString('es-AR')}`);
+            if (onUserCreated) onUserCreated();
+        } catch (err: unknown) {
+            console.error('Error:', err);
+            const message = err instanceof Error ? err.message : JSON.stringify(err);
+            await alert('Error al extender la vigencia: ' + message);
+        } finally {
+            setExtendingAccess(false);
         }
     };
 
@@ -311,7 +377,7 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                                                 className="appearance-none w-full rounded-lg text-[#111818] dark:text-white border border-[#dce5e5] dark:border-[#2a3a3a] bg-white dark:bg-[#1a2d2d] h-12 p-[12px] text-base font-normal focus:outline-0 focus:ring-2 focus:ring-primary transition-all"
                                                 value={formData.zona_id}
                                                 onChange={e => setFormData({ ...formData, zona_id: e.target.value })}
-                                                required={roleName === 'Coordinador' || roleName === 'Profesional'}
+                                                required={roleName === 'Coordinador' || roleName === 'Profesional' || roleName === 'Consulta'}
                                             >
                                                 <option value="">Seleccione zona</option>
                                                 {zonas.map(z => <option key={z.id} value={z.id}>{z.nombre}</option>)}
@@ -320,7 +386,7 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                                         </div>
                                     </label>
 
-                                    {roleName === 'Profesional' && (
+                                    {(roleName === 'Profesional' || roleName === 'Consulta') && (
                                         <label className="flex flex-col">
                                             <p className="text-[#111818] dark:text-white text-sm font-medium leading-normal pb-1.5">Organismo (SPD)</p>
                                             <div className="relative">
@@ -340,8 +406,97 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                                             </div>
                                         </label>
                                     )}
+
+                                    {roleName === 'Consulta' && (
+                                        <p className="text-xs text-secondary bg-secondary/10 border border-secondary/20 rounded-lg px-3 py-2">
+                                            Este rol solo puede leer datos del SPD elegido, nunca escribir, y pierde el acceso automáticamente al vencer la vigencia.
+                                        </p>
+                                    )}
                                 </div>
                             </section>
+                        )}
+
+                        {roleName === 'Consulta' && (
+                            <>
+                                <hr className="mx-6 border-[#dce5e5] dark:border-[#2d4141]" />
+                                <section>
+                                    <div className="flex items-center gap-2 px-6 mb-2">
+                                        <span className="material-symbols-outlined text-secondary text-sm">schedule</span>
+                                        <h3 className="text-[#111818] dark:text-white text-lg font-bold leading-tight tracking-[-0.015em]">Vigencia y Credenciales</h3>
+                                    </div>
+                                    <div className="px-6 flex flex-col gap-4">
+                                        {!user && (
+                                            <label className="flex flex-col">
+                                                <p className="text-[#111818] dark:text-white text-sm font-medium leading-normal pb-1.5">Días de vigencia del acceso</p>
+                                                <input
+                                                    className="w-full rounded-lg text-[#111818] dark:text-white border border-[#dce5e5] dark:border-[#2a3a3a] bg-white dark:bg-[#1a2d2d] h-12 p-[12px] text-base font-normal focus:ring-2 focus:ring-secondary focus:border-transparent outline-none transition-all"
+                                                    type="number"
+                                                    min={1}
+                                                    max={90}
+                                                    value={formData.dias_vigencia}
+                                                    onChange={e => setFormData({ ...formData, dias_vigencia: e.target.value })}
+                                                    required
+                                                />
+                                            </label>
+                                        )}
+
+                                        {!user && (
+                                            <label className="flex flex-col">
+                                                <p className="text-[#111818] dark:text-white text-sm font-medium leading-normal pb-1.5">Contraseña temporal</p>
+                                                <div className="flex gap-2">
+                                                    <input
+                                                        className="flex-1 rounded-lg text-[#111818] dark:text-white border border-[#dce5e5] dark:border-[#2a3a3a] bg-white dark:bg-[#1a2d2d] h-12 p-[12px] text-sm font-mono focus:ring-2 focus:ring-secondary focus:border-transparent outline-none transition-all"
+                                                        type="text"
+                                                        placeholder="Se genera automáticamente si la dejás vacía"
+                                                        value={createdPassword}
+                                                        onChange={e => setCreatedPassword(e.target.value)}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setCreatedPassword(generarPassword())}
+                                                        className="px-4 rounded-lg border border-[#dce5e5] dark:border-[#2a3a3a] text-secondary hover:bg-secondary/10 transition-colors text-sm font-semibold"
+                                                    >
+                                                        Generar
+                                                    </button>
+                                                </div>
+                                            </label>
+                                        )}
+
+                                        {user && (
+                                            <div className="flex flex-col gap-2">
+                                                <p className="text-[#111818] dark:text-white text-sm font-medium leading-normal">
+                                                    {user.acceso_expira_at ? (
+                                                        new Date(user.acceso_expira_at).getTime() > Date.now()
+                                                            ? `Acceso vigente hasta ${new Date(user.acceso_expira_at).toLocaleDateString('es-AR')}`
+                                                            : `Acceso vencido desde ${new Date(user.acceso_expira_at).toLocaleDateString('es-AR')}`
+                                                    ) : 'Sin vigencia configurada'}
+                                                </p>
+                                                <div className="flex gap-2 items-end">
+                                                    <label className="flex flex-col flex-1">
+                                                        <p className="text-xs text-[#638888] pb-1">Extender por (días)</p>
+                                                        <input
+                                                            className="w-full rounded-lg text-[#111818] dark:text-white border border-[#dce5e5] dark:border-[#2a3a3a] bg-white dark:bg-[#1a2d2d] h-10 px-3 text-sm focus:ring-2 focus:ring-secondary focus:border-transparent outline-none transition-all"
+                                                            type="number"
+                                                            min={1}
+                                                            max={90}
+                                                            value={formData.dias_vigencia}
+                                                            onChange={e => setFormData({ ...formData, dias_vigencia: e.target.value })}
+                                                        />
+                                                    </label>
+                                                    <button
+                                                        type="button"
+                                                        disabled={extendingAccess}
+                                                        onClick={() => void handleExtenderVigencia()}
+                                                        className="h-10 px-4 rounded-lg bg-secondary text-white text-sm font-semibold hover:brightness-105 transition-all disabled:opacity-50"
+                                                    >
+                                                        {extendingAccess ? 'Extendiendo...' : 'Extender vigencia'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </section>
+                            </>
                         )}
 
                         <hr className="mx-6 border-[#dce5e5] dark:border-[#2d4141]" />
@@ -495,12 +650,12 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                                         });
 
                                         if (sendError) throw sendError;
-                                        alert('¡Invitación enviada con éxito!');
+                                        await alert('¡Invitación enviada con éxito!');
                                         setShowInvitationModal(false);
                                         onClose();
                                     } catch (err) {
                                         console.error('Error al enviar con Resend:', err);
-                                        alert('Error al enviar el correo automático. Intenta con el cliente local.');
+                                        await alert('Error al enviar el correo automático. Intenta con el cliente local.');
                                     } finally {
                                         setSendingResend(false);
                                     }
@@ -526,6 +681,69 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
                                 Finalizar
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal de Credenciales (usuario Consulta de acceso temporal) */}
+            {showCredentialsModal && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+                    <div
+                        className="absolute inset-0 bg-slate-900/60 backdrop-blur-md animate-fade-in"
+                        onClick={() => {
+                            setShowCredentialsModal(false);
+                            onClose();
+                        }}
+                    ></div>
+
+                    <div className="relative glass p-8 rounded-2xl shadow-2xl max-w-md w-full animate-zoom-in flex flex-col items-center text-center">
+                        <div className="w-16 h-16 bg-secondary/20 rounded-full flex items-center justify-center mb-6">
+                            <span className="material-symbols-outlined text-secondary text-4xl">visibility</span>
+                        </div>
+
+                        <h2 className="text-[#111818] dark:text-white text-2xl font-bold mb-2">Usuario de Solo Lectura Creado</h2>
+                        <p className="text-[#638888] dark:text-[#a3bdbd] text-sm mb-6">
+                            Compartí estas credenciales con quien vaya a usar el acceso. Vencen a los {formData.dias_vigencia} día{formData.dias_vigencia === '1' ? '' : 's'} — después, el sistema no le va a mostrar ningún dato.
+                        </p>
+
+                        <div className="w-full flex flex-col gap-4 mb-6">
+                            <div>
+                                <p className="text-left text-xs font-bold text-[#638888] mb-2 uppercase tracking-wider">Email</p>
+                                <div className="flex gap-2">
+                                    <input readOnly value={formData.email} className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-600 dark:text-slate-300 outline-none" />
+                                    <button
+                                        onClick={() => { navigator.clipboard.writeText(formData.email); setCopiedField('email'); setTimeout(() => setCopiedField(null), 2000); }}
+                                        className="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all flex items-center justify-center"
+                                    >
+                                        <span className="material-symbols-outlined text-sm text-slate-600 dark:text-slate-300">{copiedField === 'email' ? 'check' : 'content_copy'}</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-left text-xs font-bold text-[#638888] mb-2 uppercase tracking-wider">Contraseña</p>
+                                <div className="flex gap-2">
+                                    <input readOnly value={createdPassword} className="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-600 dark:text-slate-300 outline-none" />
+                                    <button
+                                        onClick={() => { navigator.clipboard.writeText(createdPassword); setCopiedField('password'); setTimeout(() => setCopiedField(null), 2000); }}
+                                        className="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all flex items-center justify-center"
+                                    >
+                                        <span className="material-symbols-outlined text-sm text-slate-600 dark:text-slate-300">{copiedField === 'password' ? 'check' : 'content_copy'}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p className="text-xs text-red-500 mb-4">Esta contraseña no se puede volver a ver después de cerrar esta ventana. Copiala ahora.</p>
+
+                        <button
+                            onClick={() => {
+                                setShowCredentialsModal(false);
+                                onClose();
+                            }}
+                            className="w-full py-3 bg-secondary text-white font-bold rounded-xl shadow-lg shadow-secondary/30 hover:brightness-110 active:scale-[0.98] transition-all"
+                        >
+                            Listo
+                        </button>
                     </div>
                 </div>
             )}

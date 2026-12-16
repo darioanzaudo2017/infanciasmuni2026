@@ -23,9 +23,11 @@ import DerechosManagementPage from './features/admin/derechos/DerechosManagement
 import SetPasswordPage from './features/auth/SetPasswordPage';
 import AlcanceSistemaPage from './features/help/AlcanceSistemaPage';
 import SpdManagementPage from './features/admin/spd/SpdManagementPage';
+import { AlertProvider } from './components/ui/AlertModal';
 
 function App() {
   return (
+    <AlertProvider>
     <BrowserRouter>
       <Routes>
         {/* Auth Routes */}
@@ -65,6 +67,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
+    </AlertProvider>
   );
 }
 

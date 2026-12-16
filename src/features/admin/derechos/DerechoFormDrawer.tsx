@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 interface Derecho {
     id: number;
@@ -22,6 +23,7 @@ const DerechoFormDrawer: React.FC<DerechoFormDrawerProps> = ({
     derecho,
     existingCategories
 }) => {
+    const { alert } = useAlert();
     const [isSaving, setIsSaving] = useState(false);
     const [useCustomCategory, setUseCustomCategory] = useState(false);
 
@@ -53,7 +55,7 @@ const DerechoFormDrawer: React.FC<DerechoFormDrawerProps> = ({
         e.preventDefault();
 
         if (!formData.categoria || !formData.subcategoria) {
-            alert('Por favor complete todos los campos');
+            await alert('Por favor complete todos los campos');
             return;
         }
 
@@ -70,7 +72,7 @@ const DerechoFormDrawer: React.FC<DerechoFormDrawerProps> = ({
                     .eq('id', derecho.id);
 
                 if (error) throw error;
-                alert('Derecho actualizado exitosamente');
+                await alert('Derecho actualizado exitosamente');
             } else {
                 // MODO CREACIÓN
                 const { error } = await supabase
@@ -81,14 +83,14 @@ const DerechoFormDrawer: React.FC<DerechoFormDrawerProps> = ({
                     }]);
 
                 if (error) throw error;
-                alert('Nuevo derecho agregado al catálogo');
+                await alert('Nuevo derecho agregado al catálogo');
             }
 
             onSuccess();
             onClose();
         } catch (error: any) {
             console.error('Error saving derecho:', error);
-            alert(`Error al procesar la solicitud: ${error.message || 'Error desconocido'}`);
+            await alert(`Error al procesar la solicitud: ${error.message || 'Error desconocido'}`);
         } finally {
             setIsSaving(false);
         }

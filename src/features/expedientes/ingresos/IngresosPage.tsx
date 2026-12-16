@@ -5,6 +5,7 @@ import { format, differenceInDays } from 'date-fns';
 import { es } from 'date-fns/locale/es';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
 import Button from '../../../components/ui/Button';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 interface IngresoDetalle {
     id: number;
@@ -42,6 +43,7 @@ interface ExpedienteDetalle {
 }
 
 const IngresosPage: React.FC = () => {
+    const { alert } = useAlert();
     const { id } = useParams<{ id: string }>();
     const [ingresos, setIngresos] = useState<IngresoDetalle[]>([]);
     const [expediente, setExpediente] = useState<ExpedienteDetalle | null>(null);
@@ -148,7 +150,7 @@ const IngresosPage: React.FC = () => {
 
         if (!userProfile) {
             console.warn('UserProfile no encontrado, intentando re-obtener...');
-            alert('Error: Debe estar autenticado para realizar esta acción. Verifique su sesión.');
+            await alert('Error: Debe estar autenticado para realizar esta acción. Verifique su sesión.');
             return;
         }
 
@@ -210,7 +212,7 @@ const IngresosPage: React.FC = () => {
             console.log('Carga finalizada con éxito');
         } catch (error) {
             console.error('Excepción en handleNuevoCaso:', error);
-            alert('Hubo un problema al crear el nuevo caso. Revise la consola para más detalles.');
+            await alert('Hubo un problema al crear el nuevo caso. Revise la consola para más detalles.');
         } finally {
             setLoading(false);
         }
@@ -251,13 +253,13 @@ const IngresosPage: React.FC = () => {
                 await supabase.from('notificaciones').insert(notifications);
             }
 
-            alert('Expediente transferido correctamente');
+            await alert('Expediente transferido correctamente');
             setShowConfirmModal(false);
             setShowTransferModal(false);
             window.location.reload();
         } catch (error: any) {
             console.error('Error in transfer:', error);
-            alert(error.message || 'Error al transferir el expediente');
+            await alert(error.message || 'Error al transferir el expediente');
         }
     };
 

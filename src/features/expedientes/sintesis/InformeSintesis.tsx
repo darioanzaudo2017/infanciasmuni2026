@@ -6,8 +6,10 @@ import { es } from 'date-fns/locale/es';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import InformeSintesisPDF from './InformeSintesisPDF';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 const InformeSintesis = () => {
+    const { alert } = useAlert();
     const { expedienteId, ingresoId } = useParams<{ expedienteId: string; ingresoId: string }>();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
@@ -265,7 +267,7 @@ const InformeSintesis = () => {
 
                 if (stageError) {
                     console.error('Error updating stage:', stageError);
-                    alert(`El informe se guardó pero no se pudo avanzar la etapa automáticamente: ${stageError.message}`);
+                    await alert(`El informe se guardó pero no se pudo avanzar la etapa automáticamente: ${stageError.message}`);
                     setSaving(false);
                     return;
                 }
@@ -279,7 +281,7 @@ const InformeSintesis = () => {
                     datos_nuevos: { etapa: 'definicion' }
                 });
 
-                alert('Informe Finalizado Correctamente');
+                await alert('Informe Finalizado Correctamente');
                 navigate(`/expedientes/${expedienteId}/ingresos/${ingresoId}`);
             } else {
                 // Track user even on draft save
@@ -290,12 +292,12 @@ const InformeSintesis = () => {
                         updated_at: new Date().toISOString()
                     }).eq('id', ingresoId);
                 }
-                alert('Borrador Guardado');
+                await alert('Borrador Guardado');
             }
 
         } catch (error) {
             console.error('Error saving', error);
-            alert('Error al guardar');
+            await alert('Error al guardar');
         } finally {
             setSaving(false);
         }
@@ -323,7 +325,7 @@ const InformeSintesis = () => {
         }
     };
 
-    const restoreVersion = (h: any) => {
+    const restoreVersion = async (h: any) => {
         setInforme(prev => ({
             ...prev,
             fundamento_normativo: h.fundamento_normativo,
@@ -332,7 +334,7 @@ const InformeSintesis = () => {
             profesionales_ids: h.profesionales_ids || []
         }));
         setPreviewVersion(null);
-        alert('Versión restaurada en el editor. Recuerde guardar para aplicar los cambios.');
+        await alert('Versión restaurada en el editor. Recuerde guardar para aplicar los cambios.');
     };
 
     if (loading) return <div className="p-10 flex justify-center">Cargando información...</div>;

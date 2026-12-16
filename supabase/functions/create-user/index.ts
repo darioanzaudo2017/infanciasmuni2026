@@ -14,7 +14,7 @@ serve(async (req) => {
 
   try {
     const body = await req.json();
-    const { email, nombre_completo, rol_id, zona_id, servicio_proteccion_id, activo, redirectTo } = body;
+    const { email, nombre_completo, rol_id, zona_id, servicio_proteccion_id, activo, redirectTo, password, acceso_expira_at } = body;
 
     if (!email || !nombre_completo || !rol_id) {
       return new Response(
@@ -92,13 +92,18 @@ serve(async (req) => {
       );
     }
 
-    // 1. Create the auth user with a temporary password (just for initialization)
-    const tempPassword = crypto.randomUUID().slice(0, 12) + "Aa1!";
-    
+    // 1. Create the auth user.
+    // Si viene `password` (caso típico: usuario Consulta de acceso temporal), el
+    // usuario queda confirmado y utilizable de inmediato con esa contraseña --
+    // no hace falta el flujo de invitación por mail. Si no viene, se mantiene el
+    // comportamiento histórico (password temporal + link de invitación).
+    const usesDirectPassword = !!password;
+    const tempPassword = usesDirectPassword ? password : (crypto.randomUUID().slice(0, 12) + "Aa1!");
+
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: tempPassword,
-      // email_confirm: true, // ELIMINADO: Si confirmamos, no se puede invitar
+      email_confirm: usesDirectPassword || undefined,
       user_metadata: { nombre_completo }
     });
 
@@ -161,7 +166,8 @@ serve(async (req) => {
           nombre_completo,
           zona_id: zona_id || null,
           servicio_proteccion_id: servicio_proteccion_id || null,
-          activo: activo !== undefined ? activo : true
+          activo: activo !== undefined ? activo : true,
+          acceso_expira_at: acceso_expira_at || null
         });
 
     if (profileError) {
@@ -222,12 +228,15 @@ serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ 
-        success: true, 
+      JSON.stringify({
+        success: true,
         message: "Operación exitosa",
         user_id: userId,
         invite_link: linkData?.properties?.action_link,
-        is_confirmed: isConfirmed
+        is_confirmed: isConfirmed,
+        // Solo se devuelve si se creó con contraseña directa (usuario Consulta
+        // de acceso temporal) -- nunca se devuelve en el flujo de invitación.
+        temp_password: usesDirectPassword ? tempPassword : undefined
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

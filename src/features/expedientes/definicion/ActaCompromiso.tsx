@@ -5,8 +5,10 @@ import { supabase } from '../../../lib/supabase';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale/es';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 const ActaCompromiso = () => {
+    const { alert } = useAlert();
     const { expedienteId, ingresoId } = useParams<{ expedienteId: string; ingresoId: string }>();
     const navigate = useNavigate();
     const [ingreso, setIngreso] = useState<any>(null);
@@ -206,10 +208,10 @@ const ActaCompromiso = () => {
             if (dbError) throw dbError;
 
             setActaFirmada(inserted as any);
-            alert('Acta firmada subida con éxito');
+            await alert('Acta firmada subida con éxito');
         } catch (error) {
             console.error('Error al subir el acta firmada:', error);
-            alert('Error al subir el acta. Verifique su conexión.');
+            await alert('Error al subir el acta. Verifique su conexión.');
         } finally {
             setUploadingActa(false);
         }

@@ -6,8 +6,10 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale/es';
 import { MEASURE_TYPES } from './constants';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 const DefinicionMedidas = () => {
+    const { alert, confirm } = useAlert();
     const { expedienteId, ingresoId } = useParams<{ expedienteId: string; ingresoId: string }>();
     const navigate = useNavigate();
     const [ingreso, setIngreso] = useState<any>(null);
@@ -151,7 +153,7 @@ const DefinicionMedidas = () => {
             });
         } catch (error) {
             console.error('Error saving measure:', error);
-            alert('Error al guardar la medida');
+            await alert('Error al guardar la medida');
         } finally {
             setSaving(false);
             savingRef.current = false;
@@ -183,12 +185,12 @@ const DefinicionMedidas = () => {
             }
         } catch (error) {
             console.error('Error updating status:', error);
-            alert('Error al actualizar el estado');
+            await alert('Error al actualizar el estado');
         }
     };
 
     const handleDeleteMedida = async (measureId: number) => {
-        if (!window.confirm('¿Está seguro de que desea eliminar esta medida? Esta acción eliminará también todas las acciones vinculadas y no se puede deshacer.')) return;
+        if (!(await confirm('¿Está seguro de que desea eliminar esta medida? Esta acción eliminará también todas las acciones vinculadas y no se puede deshacer.', { danger: true, confirmText: 'Eliminar' }))) return;
 
         try {
             // Delete related data first (just in case cascade is not set in DB)
@@ -216,7 +218,7 @@ const DefinicionMedidas = () => {
             }
         } catch (error) {
             console.error('Error deleting measure:', error);
-            alert('Error al eliminar la medida. Verifique los permisos o si existen dependencias activas.');
+            await alert('Error al eliminar la medida. Verifique los permisos o si existen dependencias activas.');
         }
     };
 

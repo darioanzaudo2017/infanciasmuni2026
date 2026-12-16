@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import { format } from 'date-fns';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 interface PlanificacionProps {
     ingreso: any;
@@ -10,6 +11,7 @@ interface PlanificacionProps {
 }
 
 const PlanificacionAmpliacion: React.FC<PlanificacionProps> = ({ ingreso, onPlanned }) => {
+    const { alert } = useAlert();
     const navigate = useNavigate();
     const [isSaving, setIsSaving] = useState(false);
     const [usuarios, setUsuarios] = useState<any[]>([]);
@@ -45,7 +47,7 @@ const PlanificacionAmpliacion: React.FC<PlanificacionProps> = ({ ingreso, onPlan
 
     const handleSave = async () => {
         if (!formData.objetivos || !formData.estrategias) {
-            alert('Por favor complete objetivos y estrategias.');
+            await alert('Por favor complete objetivos y estrategias.');
             return;
         }
 
@@ -77,7 +79,7 @@ const PlanificacionAmpliacion: React.FC<PlanificacionProps> = ({ ingreso, onPlan
             onPlanned();
         } catch (error: any) {
             console.error('Error saving plan:', error);
-            alert('Error al guardar: ' + error.message);
+            await alert('Error al guardar: ' + error.message);
         } finally {
             setIsSaving(false);
         }

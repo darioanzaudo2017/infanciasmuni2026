@@ -7,6 +7,7 @@ import Button from '../../../components/ui/Button';
 import { generateSenafWord } from './generateSenafWord';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 interface Seguimiento {
     id: number;
@@ -19,6 +20,7 @@ interface Seguimiento {
 }
 
 const SolicitudSenafForm = () => {
+    const { alert } = useAlert();
     const { expedienteId, ingresoId } = useParams<{ expedienteId: string; ingresoId: string }>();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
@@ -95,7 +97,7 @@ const SolicitudSenafForm = () => {
                 const matchesMotive = ceseRow?.motivo_cese === 'solicitud_medida_excepcional';
 
                 if (!matchesMotive && !senafRecord) {
-                    alert("Para acceder a este módulo, debe seleccionar 'Solicitud de medida excepcional' en el formulario de Cese de Intervención.");
+                    await alert("Para acceder a este módulo, debe seleccionar 'Solicitud de medida excepcional' en el formulario de Cese de Intervención.");
                     navigate(`/expedientes/${expedienteId}/ingresos/${ingresoId}`);
                     return;
                 }
@@ -284,13 +286,13 @@ const SolicitudSenafForm = () => {
                 if (closingError) throw closingError;
             }
 
-            alert('Acción realizada con éxito');
+            await alert('Acción realizada con éxito');
             if (action !== 'save') navigate(`/expedientes/${expedienteId}/ingresos/${ingresoId}`);
             else setStatus(nextStatus);
 
         } catch (error) {
             console.error(error);
-            alert('Error al realizar la acción');
+            await alert('Error al realizar la acción');
         } finally {
             setSaving(false);
             setObservationModal(false);
@@ -362,7 +364,7 @@ const SolicitudSenafForm = () => {
 
         } catch (error) {
             console.error(error);
-            alert('Error al generar el documento Word');
+            await alert('Error al generar el documento Word');
         } finally {
             setLoading(false);
         }
@@ -392,10 +394,10 @@ const SolicitudSenafForm = () => {
                 await supabase.from('solicitudes_senaf').update({ documento_url: publicUrl }).eq('id', solicitudId);
             }
 
-            alert('Documento firmado subido correctamente');
+            await alert('Documento firmado subido correctamente');
         } catch (error) {
             console.error(error);
-            alert('Error al subir el documento');
+            await alert('Error al subir el documento');
         } finally {
             setSaving(false);
         }

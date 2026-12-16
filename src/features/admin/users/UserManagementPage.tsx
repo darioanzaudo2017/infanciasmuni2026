@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import UserFormDrawer from './UserFormDrawer';
 import { supabase } from '../../../lib/supabase';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 // Definición de tipos para mejorar el soporte de TypeScript
 export interface UserProfile {
@@ -11,6 +12,7 @@ export interface UserProfile {
     activo: boolean;
     zona_id: number | null;
     servicio_proteccion_id: number | null;
+    acceso_expira_at?: string | null;
     usuarios_roles?: {
         rol_id: number;
         roles: {
@@ -26,6 +28,7 @@ export interface UserProfile {
 }
 
 const UserManagementPage: React.FC = () => {
+    const { alert } = useAlert();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
     const [users, setUsers] = useState<UserProfile[]>([]);
@@ -112,7 +115,7 @@ const UserManagementPage: React.FC = () => {
             const inviteLink = data.invite_link;
 
             if (isConfirmed || !inviteLink) {
-                alert(`El usuario ${user.email} ya activó su cuenta y tiene acceso al sistema.`);
+                await alert(`El usuario ${user.email} ya activó su cuenta y tiene acceso al sistema.`);
             } else {
                 // En lugar de enviar directo, abrimos el modal con el link
                 setInvitationLink(inviteLink);
@@ -125,7 +128,7 @@ const UserManagementPage: React.FC = () => {
 
         } catch (err) {
             console.error('Error resending email:', err);
-            alert('Error al intentar generar la invitación.');
+            await alert('Error al intentar generar la invitación.');
         } finally {
             setResendingEmail(null);
         }
@@ -169,11 +172,11 @@ const UserManagementPage: React.FC = () => {
             });
 
             if (sendError) throw sendError;
-            alert('¡Invitación enviada con éxito!');
+            await alert('¡Invitación enviada con éxito!');
             setShowInvitationModal(false);
         } catch (err) {
             console.error('Error al enviar con Resend:', err);
-            alert('Error al enviar el correo automático.');
+            await alert('Error al enviar el correo automático.');
         } finally {
             setSendingResend(false);
         }
@@ -301,7 +304,9 @@ const UserManagementPage: React.FC = () => {
                                                         ? 'bg-primary text-white border-primary'
                                                         : role === 'Coordinador'
                                                             ? 'bg-primary/10 text-primary border-primary/20'
-                                                            : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-zinc-700'
+                                                            : role === 'Consulta'
+                                                                ? 'bg-secondary/10 text-secondary border-secondary/20'
+                                                                : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-zinc-700'
                                                         }`}>
                                                         {role}
                                                     </span>
@@ -313,6 +318,15 @@ const UserManagementPage: React.FC = () => {
                                                         <span className={`size-2 rounded-full ${user.activo ? 'bg-green-500' : 'bg-slate-400'}`}></span>
                                                         {user.activo ? 'Activo' : 'Inactivo'}
                                                     </div>
+                                                    {role === 'Consulta' && user.acceso_expira_at && (() => {
+                                                        const diasRestantes = Math.ceil((new Date(user.acceso_expira_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                                                        const vencido = diasRestantes <= 0;
+                                                        return (
+                                                            <div className={`text-[10px] font-semibold mt-1 ${vencido ? 'text-red-500' : 'text-slate-400'}`}>
+                                                                {vencido ? 'Acceso vencido' : `Vence en ${diasRestantes} día${diasRestantes === 1 ? '' : 's'}`}
+                                                            </div>
+                                                        );
+                                                    })()}
                                                 </td>
                                                 <td className="px-6 py-4 text-right">
                                                     <div className="flex justify-end gap-1">

@@ -6,6 +6,7 @@ import { es } from 'date-fns/locale';
 import Breadcrumbs from '../../../components/ui/Breadcrumbs';
 import { buscarVinculacionPorDni } from '../../../services/vinculacionService';
 import { crearExpedienteConIngreso } from '../../../services/expedienteService';
+import { useAlert } from '../../../components/ui/AlertModal';
 
 const calculateAge = (birthDate: string) => {
     if (!birthDate) return '';
@@ -84,6 +85,7 @@ const INITIAL_FORM_DATA = {
 };
 
 const FormularioRecepcion: React.FC = () => {
+    const { alert } = useAlert();
     const { ingresoId } = useParams();
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
@@ -445,13 +447,13 @@ const FormularioRecepcion: React.FC = () => {
         return () => clearTimeout(timer);
     }, [formData, currentStep, draftKey, draftPrompt]);
 
-    const handleRestoreDraft = () => {
+    const handleRestoreDraft = async () => {
         if (!draftPrompt) return;
         setFormData(draftPrompt.formData);
         setCurrentStep(draftPrompt.currentStep || 1);
         setLastSavedAt(new Date(draftPrompt.savedAt));
         if (draftPrompt.hadPendingFiles) {
-            alert('Se restauró el borrador. Los archivos que estaban adjuntos pero sin subir no se pudieron recuperar: hay que volver a adjuntarlos.');
+            await alert('Se restauró el borrador. Los archivos que estaban adjuntos pero sin subir no se pudieron recuperar: hay que volver a adjuntarlos.');
         }
         setDraftPrompt(null);
     };
@@ -564,7 +566,7 @@ const FormularioRecepcion: React.FC = () => {
             let zonaId = selectedSpd?.zona_id || userProfile?.zona_id;
 
             if (!spdId) {
-                alert('Debe tener un SPD asignado para crear un expediente.');
+                await alert('Debe tener un SPD asignado para crear un expediente.');
                 return;
             }
 
@@ -598,10 +600,10 @@ const FormularioRecepcion: React.FC = () => {
             setFormData({ ...formData, grupo_familiar: newGroup });
             setIsDrawerOpen(false);
             setIsConfirmExpedienteModalOpen(false);
-            alert('Expediente y Vínculo creados correctamente.');
+            await alert('Expediente y Vínculo creados correctamente.');
         } catch (error: any) {
             console.error('Error creating expediente for minor:', error);
-            alert(`Error al crear el expediente para el menor: ${error.message || 'Error desconocido'}`);
+            await alert(`Error al crear el expediente para el menor: ${error.message || 'Error desconocido'}`);
         } finally {
             setIsSaving(false);
         }
@@ -714,7 +716,7 @@ const FormularioRecepcion: React.FC = () => {
         const validVulneraciones = formData.vulneraciones.filter(v => v.derecho_id);
 
         if (!formData.relato_situacion || validVulneraciones.length === 0) {
-            alert('Por favor complete el relato de situación e identifique al menos un derecho vulnerado en el paso 6.');
+            await alert('Por favor complete el relato de situación e identifique al menos un derecho vulnerado en el paso 6.');
             return;
         }
 
@@ -780,7 +782,7 @@ const FormularioRecepcion: React.FC = () => {
             let zonaId = selectedSpd?.zona_id || userProfile?.zona_id;
 
             if (!spdId) {
-                alert('Debe asignar un Servicio de Protección de Derechos (SPD) para crear o actualizar el expediente.');
+                await alert('Debe asignar un Servicio de Protección de Derechos (SPD) para crear o actualizar el expediente.');
                 setIsSaving(false);
                 return;
             }
@@ -1063,15 +1065,15 @@ const FormularioRecepcion: React.FC = () => {
             // Guardado real exitoso: el borrador local ya no hace falta
             localStorage.removeItem(draftKey);
 
-            alert('¡Recepción finalizada con éxito! El legajo ha sido creado.');
+            await alert('¡Recepción finalizada con éxito! El legajo ha sido creado.');
             navigate(`/expedientes/${expedienteId}/ingresos/${currentIngresoId}`);
 
         } catch (error: any) {
             console.error('Error saving reception:', error);
             if (error?.code === '23505' && String(error?.message).includes('expedientes_nino_id_key')) {
-                alert('Este niño/a ya tiene un legajo abierto en otro Servicio de Protección de Derechos, por eso no se puede crear un expediente nuevo. Comunicate con el SPD correspondiente. Tu borrador quedó guardado en este navegador.');
+                await alert('Este niño/a ya tiene un legajo abierto en otro Servicio de Protección de Derechos, por eso no se puede crear un expediente nuevo. Comunicate con el SPD correspondiente. Tu borrador quedó guardado en este navegador.');
             } else {
-                alert(`Error al guardar: ${error.message || 'Error desconocido'}`);
+                await alert(`Error al guardar: ${error.message || 'Error desconocido'}`);
             }
         } finally {
             setIsSaving(false);

@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { supabase } from '../../lib/supabase';
 import { useEffect, useState } from 'react';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
@@ -8,9 +9,25 @@ interface SidebarProps {
     onClose: () => void;
 }
 
+const CAMBIOS_RECIENTES = [
+    {
+        titulo: 'Rol "Consulta" de solo lectura',
+        detalle: 'Nuevo rol para accesos externos temporales: puede ver expedientes de su SPD pero no puede crear, editar ni eliminar nada, y el acceso vence automáticamente en la fecha configurada.',
+    },
+    {
+        titulo: 'Avisos del sistema con ventanas propias',
+        detalle: 'Los mensajes de confirmación y error ahora se muestran en ventanas propias de la aplicación, en vez de los cuadros genéricos del navegador.',
+    },
+    {
+        titulo: 'Tutorial de carga de un caso',
+        detalle: 'Nueva guía paso a paso con capturas de pantalla en "Alcance y Seguridad", que muestra las 5 etapas del proceso con un caso de ejemplo.',
+    },
+];
+
 const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     const navigate = useNavigate();
     const [userProfile, setUserProfile] = useState<any>(null);
+    const [showChangelog, setShowChangelog] = useState(false);
     const { canInstall, promptInstall } = usePwaInstall();
 
     useEffect(() => {
@@ -139,11 +156,60 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                         </div>
                     </div>
                 </div>
-                <div className="mt-2 px-2 flex flex-col gap-0.5">
-                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-tighter">Versión 1.1.0</p>
-                    <p className="text-xs text-slate-500">Actualizado: 24/11/2026 12:54</p>
-                </div>
+                <button
+                    onClick={() => setShowChangelog(true)}
+                    className="mt-2 px-2 flex flex-col gap-0.5 text-left hover:opacity-80 transition-opacity"
+                >
+                    <p className="text-[11px] font-bold text-secondary uppercase tracking-tighter">Versión 1.2.0 · Novedades</p>
+                    <p className="text-xs text-slate-500">Actualizado: 16/12/2026 09:28</p>
+                </button>
             </div>
+
+            {showChangelog && createPortal(
+                <div
+                    className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4"
+                    onClick={() => setShowChangelog(false)}
+                >
+                    <div
+                        className="bg-white dark:bg-[#1a1a1a] rounded-xl shadow-xl max-w-md w-full max-h-[80vh] overflow-y-auto"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="p-5 border-b border-[#f0f2f5] dark:border-[#333] flex items-center justify-between">
+                            <div>
+                                <h2 className="text-base font-bold text-[#112121] dark:text-white">Novedades — Versión 1.2.0</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">16/12/2026</p>
+                            </div>
+                            <button
+                                onClick={() => setShowChangelog(false)}
+                                className="p-1.5 text-[#60708a] hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+                                aria-label="Cerrar"
+                            >
+                                <span className="material-symbols-outlined">close</span>
+                            </button>
+                        </div>
+                        <div className="p-5 flex flex-col gap-4">
+                            {CAMBIOS_RECIENTES.map((cambio) => (
+                                <div key={cambio.titulo} className="flex gap-3">
+                                    <span className="material-symbols-outlined text-secondary text-xl mt-0.5">check_circle</span>
+                                    <div>
+                                        <p className="text-sm font-semibold text-[#112121] dark:text-white">{cambio.titulo}</p>
+                                        <p className="text-xs text-[#60708a] mt-0.5">{cambio.detalle}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="p-4 border-t border-[#f0f2f5] dark:border-[#333]">
+                            <button
+                                onClick={() => setShowChangelog(false)}
+                                className="w-full bg-primary text-white font-semibold text-sm py-2.5 rounded-lg hover:opacity-90 transition-opacity"
+                            >
+                                Entendido
+                            </button>
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
         </aside>
     );
 };

@@ -7,6 +7,18 @@ import Breadcrumbs from '../../../components/ui/Breadcrumbs';
 import Button from '../../../components/ui/Button';
 import { useAlert } from '../../../components/ui/AlertModal';
 
+// Códigos reales de ingresos.etapa (todo minúscula) y su presentación. El badge
+// de "Etapa Actual" comparaba antes contra 'Recepción'/'Ampliación'/'Seguimiento'
+// (etiquetas, no códigos) y nunca matcheaba ningún ingreso real -- todos quedaban
+// en el color por defecto mostrando el código crudo de la base.
+const ETAPA_INFO: Record<string, { label: string; className: string }> = {
+    recepcion: { label: 'Recepción', className: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600' },
+    ampliacion: { label: 'Ampliación', className: 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' },
+    informe_sintesis: { label: 'Informe Síntesis', className: 'bg-purple-100 dark:bg-purple-900/30 text-purple-600' },
+    definicion: { label: 'Definición de Medidas', className: 'bg-orange-100 dark:bg-orange-900/30 text-orange-600' },
+    cerrado: { label: 'Cese de Intervención', className: 'bg-green-100 dark:bg-green-900/30 text-green-600' },
+};
+
 interface IngresoDetalle {
     id: number;
     expediente_id: number;
@@ -171,8 +183,8 @@ const IngresosPage: React.FC = () => {
                     numero_ingreso: nextNumero,
                     fecha_ingreso: (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })(),
                     es_emergencia: false,
-                    etapa: 'Recepción',
-                    estado: 'Activo',
+                    etapa: 'recepcion',
+                    estado: 'abierto',
                     profesional_asignado_id: userProfile.id,
                     ultimo_usuario_id: userProfile.id
                 })
@@ -405,12 +417,8 @@ const IngresosPage: React.FC = () => {
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-5">
-                                                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${ingreso.etapa === 'Seguimiento' ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600' :
-                                                        ingreso.etapa === 'Ampliación' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' :
-                                                            ingreso.etapa === 'Recepción' ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600' :
-                                                                'bg-green-100 dark:bg-green-900/30 text-green-600'
-                                                        }`}>
-                                                        {ingreso.etapa}
+                                                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${ETAPA_INFO[ingreso.etapa?.toLowerCase()]?.className || 'bg-slate-100 dark:bg-zinc-800 text-slate-600'}`}>
+                                                        {ETAPA_INFO[ingreso.etapa?.toLowerCase()]?.label || ingreso.etapa}
                                                     </span>
                                                 </td>
                                                 <td className="px-6 py-5 text-sm font-medium text-[#111818] dark:text-gray-300">

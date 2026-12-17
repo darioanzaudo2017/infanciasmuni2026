@@ -158,17 +158,25 @@ serve(async (req) => {
     }
 
     // 2. Insert into usuarios table
+      // zona_id/servicio_proteccion_id/acceso_expira_at solo se incluyen si vinieron
+      // en el body. Si no vinieron (ej: "Re-enviar Acceso por Email", que solo manda
+      // email/nombre_completo/rol_id), no se tocan -- de lo contrario, en un usuario
+      // YA existente el upsert se convierte en UPDATE y los pisa a null, lo que además
+      // dispara trg_bloquear_autoescalada_usuarios (que no reconoce al caller como
+      // Admin/Coordinador porque esta función corre con service_role, sin auth.uid()).
+      const profilePayload: Record<string, unknown> = {
+        id: userId,
+        email,
+        nombre_completo,
+        activo: activo !== undefined ? activo : true,
+      };
+      if (zona_id !== undefined) profilePayload.zona_id = zona_id || null;
+      if (servicio_proteccion_id !== undefined) profilePayload.servicio_proteccion_id = servicio_proteccion_id || null;
+      if (acceso_expira_at !== undefined) profilePayload.acceso_expira_at = acceso_expira_at || null;
+
       const { error: profileError } = await supabaseAdmin
         .from("usuarios")
-        .upsert({
-          id: userId,
-          email,
-          nombre_completo,
-          zona_id: zona_id || null,
-          servicio_proteccion_id: servicio_proteccion_id || null,
-          activo: activo !== undefined ? activo : true,
-          acceso_expira_at: acceso_expira_at || null
-        });
+        .upsert(profilePayload);
 
     if (profileError) {
       console.error("Profile Error:", profileError);

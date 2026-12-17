@@ -9,18 +9,41 @@ interface SidebarProps {
     onClose: () => void;
 }
 
-const CAMBIOS_RECIENTES = [
+// Historial de versiones para el modal de Novedades del sidebar. Cada entrada
+// nueva se agrega arriba de todo -- las anteriores quedan como historial, no
+// se reemplazan.
+const HISTORIAL_VERSIONES = [
     {
-        titulo: 'Rol "Consulta" de solo lectura',
-        detalle: 'Nuevo rol para accesos externos temporales: puede ver expedientes de su SPD pero no puede crear, editar ni eliminar nada, y el acceso vence automáticamente en la fecha configurada.',
+        version: '1.2.1',
+        fecha: '17/12/2026',
+        cambios: [
+            {
+                titulo: 'Reenvío de invitación corregido',
+                detalle: 'El botón "Re-enviar Acceso por Email" en Usuarios fallaba al reenviar el acceso a cuentas ya existentes, porque de paso les borraba la zona y el servicio de protección asignados. Ya no les toca esos datos.',
+            },
+            {
+                titulo: 'Edición de usuarios más segura',
+                detalle: 'Un Coordinador que edita el perfil de un Administrador (sin cambiarle el rol) ya no corre riesgo de dejarlo sin ningún rol asignado por error.',
+            },
+        ],
     },
     {
-        titulo: 'Avisos del sistema con ventanas propias',
-        detalle: 'Los mensajes de confirmación y error ahora se muestran en ventanas propias de la aplicación, en vez de los cuadros genéricos del navegador.',
-    },
-    {
-        titulo: 'Tutorial de carga de un caso',
-        detalle: 'Nueva guía paso a paso con capturas de pantalla en "Alcance y Seguridad", que muestra las 5 etapas del proceso con un caso de ejemplo.',
+        version: '1.2.0',
+        fecha: '16/12/2026',
+        cambios: [
+            {
+                titulo: 'Rol "Consulta" de solo lectura',
+                detalle: 'Nuevo rol para accesos externos temporales: puede ver expedientes de su SPD pero no puede crear, editar ni eliminar nada, y el acceso vence automáticamente en la fecha configurada.',
+            },
+            {
+                titulo: 'Avisos del sistema con ventanas propias',
+                detalle: 'Los mensajes de confirmación y error ahora se muestran en ventanas propias de la aplicación, en vez de los cuadros genéricos del navegador.',
+            },
+            {
+                titulo: 'Tutorial de carga de un caso',
+                detalle: 'Nueva guía paso a paso con capturas de pantalla en "Alcance y Seguridad", que muestra las 5 etapas del proceso con un caso de ejemplo.',
+            },
+        ],
     },
 ];
 
@@ -160,8 +183,8 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                     onClick={() => setShowChangelog(true)}
                     className="mt-2 px-2 flex flex-col gap-0.5 text-left hover:opacity-80 transition-opacity"
                 >
-                    <p className="text-[11px] font-bold text-secondary uppercase tracking-tighter">Versión 1.2.0 · Novedades</p>
-                    <p className="text-xs text-slate-500">Actualizado: 16/12/2026 09:28</p>
+                    <p className="text-[11px] font-bold text-secondary uppercase tracking-tighter">Versión {HISTORIAL_VERSIONES[0].version} · Novedades</p>
+                    <p className="text-xs text-slate-500">Actualizado: 17/12/2026 10:52</p>
                 </button>
             </div>
 
@@ -174,10 +197,10 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                         className="bg-white dark:bg-[#1a1a1a] rounded-xl shadow-xl max-w-md w-full max-h-[80vh] overflow-y-auto"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="p-5 border-b border-[#f0f2f5] dark:border-[#333] flex items-center justify-between">
+                        <div className="p-5 border-b border-[#f0f2f5] dark:border-[#333] flex items-center justify-between sticky top-0 bg-white dark:bg-[#1a1a1a]">
                             <div>
-                                <h2 className="text-base font-bold text-[#112121] dark:text-white">Novedades — Versión 1.2.0</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">16/12/2026</p>
+                                <h2 className="text-base font-bold text-[#112121] dark:text-white">Historial de Novedades</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">Versión actual: {HISTORIAL_VERSIONES[0].version}</p>
                             </div>
                             <button
                                 onClick={() => setShowChangelog(false)}
@@ -187,18 +210,33 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                                 <span className="material-symbols-outlined">close</span>
                             </button>
                         </div>
-                        <div className="p-5 flex flex-col gap-4">
-                            {CAMBIOS_RECIENTES.map((cambio) => (
-                                <div key={cambio.titulo} className="flex gap-3">
-                                    <span className="material-symbols-outlined text-secondary text-xl mt-0.5">check_circle</span>
-                                    <div>
-                                        <p className="text-sm font-semibold text-[#112121] dark:text-white">{cambio.titulo}</p>
-                                        <p className="text-xs text-[#60708a] mt-0.5">{cambio.detalle}</p>
+                        <div className="p-5 flex flex-col gap-6">
+                            {HISTORIAL_VERSIONES.map((release, idx) => (
+                                <div key={release.version} className="flex flex-col gap-4">
+                                    <div className="flex items-center gap-2">
+                                        <span className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${idx === 0 ? 'bg-secondary/10 text-secondary' : 'bg-slate-100 dark:bg-zinc-800 text-[#60708a]'}`}>
+                                            Versión {release.version}
+                                        </span>
+                                        <span className="text-xs text-slate-400">{release.fecha}</span>
                                     </div>
+                                    <div className="flex flex-col gap-3 pl-1">
+                                        {release.cambios.map((cambio) => (
+                                            <div key={cambio.titulo} className="flex gap-3">
+                                                <span className="material-symbols-outlined text-secondary text-xl mt-0.5">check_circle</span>
+                                                <div>
+                                                    <p className="text-sm font-semibold text-[#112121] dark:text-white">{cambio.titulo}</p>
+                                                    <p className="text-xs text-[#60708a] mt-0.5">{cambio.detalle}</p>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {idx < HISTORIAL_VERSIONES.length - 1 && (
+                                        <hr className="border-[#f0f2f5] dark:border-[#333]" />
+                                    )}
                                 </div>
                             ))}
                         </div>
-                        <div className="p-4 border-t border-[#f0f2f5] dark:border-[#333]">
+                        <div className="p-4 border-t border-[#f0f2f5] dark:border-[#333] sticky bottom-0 bg-white dark:bg-[#1a1a1a]">
                             <button
                                 onClick={() => setShowChangelog(false)}
                                 className="w-full bg-primary text-white font-semibold text-sm py-2.5 rounded-lg hover:opacity-90 transition-opacity"

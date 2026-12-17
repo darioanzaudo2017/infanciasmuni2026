@@ -34,6 +34,9 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
     // elegirlo ahora recibe un error de la base — se oculta la opción para que no llegue
     // a intentarlo.
     const [viewerIsAdmin, setViewerIsAdmin] = useState(false);
+    // Rol que tenía el usuario al abrir el formulario (modo edición). Se usa para
+    // no tocar usuarios_roles si el rol no cambió -- ver nota en handleSubmit.
+    const [originalRolId, setOriginalRolId] = useState('');
     const [zonas, setZonas] = useState<Zona[]>([]);
     const [spds, setSpds] = useState<SPD[]>([]);
     const [loading, setLoading] = useState(false);
@@ -114,6 +117,7 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
             void fetchData();
             if (user) {
                 const roleId = user.usuarios_roles?.[0]?.rol_id;
+                setOriginalRolId(roleId?.toString() || '');
                 setFormData({
                     nombre_completo: user.nombre_completo || '',
                     email: user.email || '',
@@ -159,20 +163,26 @@ const UserFormDrawer: React.FC<UserFormDrawerProps> = ({ isOpen, onClose, onUser
 
                 if (updateError) throw updateError;
 
-                // Actualizar Rol
-                await supabase
-                    .from('usuarios_roles')
-                    .delete()
-                    .eq('usuario_id', user.id);
+                // Actualizar Rol -- solo si realmente cambió. Si se deja igual, no se
+                // toca usuarios_roles: evita que un Coordinador que edita el perfil de
+                // un Administrador (sin tocar su rol) borre esa fila y después no pueda
+                // reinsertarla (la política RLS le bloquea asignar el rol Administrador),
+                // dejando al Administrador editado sin ningún rol.
+                if (formData.rol_id !== originalRolId) {
+                    await supabase
+                        .from('usuarios_roles')
+                        .delete()
+                        .eq('usuario_id', user.id);
 
-                const { error: roleInsertError } = await supabase
-                    .from('usuarios_roles')
-                    .insert({
-                        usuario_id: user.id,
-                        rol_id: parseInt(formData.rol_id)
-                    });
+                    const { error: roleInsertError } = await supabase
+                        .from('usuarios_roles')
+                        .insert({
+                            usuario_id: user.id,
+                            rol_id: parseInt(formData.rol_id)
+                        });
 
-                if (roleInsertError) throw roleInsertError;
+                    if (roleInsertError) throw roleInsertError;
+                }
 
                 await alert('Usuario actualizado exitosamente');
             } else {

@@ -42,6 +42,25 @@ Ver `references/capa-5-mcp.md` (ejemplos correcto/incorrecto).
 
 ---
 
+## Paso final — Sidebar: versión, fecha y changelog
+
+Antes de pushear a `main`, si el commit incluye features o fixes visibles para el
+usuario (no para cambios puramente internos/de infraestructura), actualizar
+`src/components/shared/Sidebar.tsx`:
+
+1. Agregar una entrada nueva al **principio** de `HISTORIAL_VERSIONES` (no reemplazar
+   ni borrar las entradas anteriores — el modal de Novedades es un historial
+   acumulativo, cada versión queda registrada).
+2. Bump de versión en esa entrada nueva y en `package.json` (mismo valor):
+   patch (`x.y.Z`) para fixes, minor (`x.Y.0`) para features nuevas.
+3. Actualizar la fecha/hora del footer del sidebar (`Versión X.Y.Z · Novedades` /
+   `Actualizado: dd/mm/aaaa hh:mm`) con la fecha real del push.
+4. Redactar cada cambio en lenguaje de usuario final (qué le cambia a quien usa el
+   sistema), no en términos técnicos de implementación.
+5. Verificar `npx tsc --noEmit` y `npx vitest run` después de tocar el sidebar.
+
+---
+
 ## Checklist de reporte (output de la auditoría)
 
 Al terminar el análisis, generar un reporte con este formato:

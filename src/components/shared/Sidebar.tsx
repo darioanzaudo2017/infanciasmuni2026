@@ -14,6 +14,16 @@ interface SidebarProps {
 // se reemplazan.
 const HISTORIAL_VERSIONES = [
     {
+        version: '1.2.2',
+        fecha: '23/12/2026',
+        cambios: [
+            {
+                titulo: 'Filtros por Zona y SPD en Expedientes',
+                detalle: 'La Bandeja de Expedientes ahora permite filtrar por Zona y por SPD. Cada usuario solo ve en esos filtros las zonas/SPD que ya puede ver en sus expedientes (un Profesional o un usuario Consulta solo ve el suyo, un Coordinador solo los de su zona, y el Administrador ve todos).',
+            },
+        ],
+    },
+    {
         version: '1.2.1',
         fecha: '17/12/2026',
         cambios: [
@@ -184,7 +194,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                     className="mt-2 px-2 flex flex-col gap-0.5 text-left hover:opacity-80 transition-opacity"
                 >
                     <p className="text-[11px] font-bold text-secondary uppercase tracking-tighter">Versión {HISTORIAL_VERSIONES[0].version} · Novedades</p>
-                    <p className="text-xs text-slate-500">Actualizado: 17/12/2026 10:52</p>
+                    <p className="text-xs text-slate-500">Actualizado: 23/12/2026 18:40</p>
                 </button>
             </div>
 

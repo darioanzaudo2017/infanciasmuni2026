@@ -97,6 +97,7 @@ const IngresoDetail = () => {
     const [responsableIdsSeleccionados, setResponsableIdsSeleccionados] = useState<string[]>([]);
     const [isOrigenModalOpen, setIsOrigenModalOpen] = useState(false);
     const [isSavingOrigen, setIsSavingOrigen] = useState(false);
+    const [isContactosOpen, setIsContactosOpen] = useState(false);
     const [newOrigen, setNewOrigen] = useState({
         origen_consulta: '',
         via_ingreso: '',
@@ -642,6 +643,31 @@ const handleFileSelection = (e: React.ChangeEvent<HTMLInputElement>) => {
     setPendingFiles(prev => [...prev, ...newDocs]);
 };
 
+// Contactos a mano: unifica los teléfonos/direcciones cargados en Recepción
+// (grupo familiar/conviviente y referentes) y en Ampliación (entrevistado de
+// cada acción), para que el equipo técnico los tenga todos juntos sin entrar
+// a cada pestaña por separado. form1_datos_nino.telefono queda afuera a
+// propósito: existe en la base pero nunca se carga desde ningún formulario.
+// Hay registros viejos donde se cargó "-" como teléfono/dirección en vez de
+// dejarlo vacío -- se trata como si no hubiera dato.
+const tieneValor = (v?: string) => !!v && v.trim() !== '' && v.trim() !== '-';
+const contactosFamilia = (ingreso.grupo_familiar || []).filter((m: any) => tieneValor(m.telefono) || tieneValor(m.direccion));
+const contactosReferentes = (ingreso.referentes || []).filter((r: any) => tieneValor(r.telefono) || tieneValor(r.direccion));
+const contactosAmpliacionMap = new Map<string, any>();
+(ingreso.intervenciones || []).forEach((inter: any) => {
+    if (!tieneValor(inter.telefono) && !tieneValor(inter.direccion)) return;
+    const clave = inter.tipo_entrevistado === 'Institución'
+        ? `institucion:${inter.nombre_institucion}`
+        : `persona:${(inter.entrevistado_nombre || '').trim().toLowerCase()}`;
+    // ingreso.intervenciones viene ordenado por fecha/hora descendente, así que
+    // la primera ocurrencia de cada clave es el dato más reciente cargado.
+    if (!contactosAmpliacionMap.has(clave)) {
+        contactosAmpliacionMap.set(clave, inter);
+    }
+});
+const contactosAmpliacion = Array.from(contactosAmpliacionMap.values());
+const totalContactos = contactosFamilia.length + contactosReferentes.length + contactosAmpliacion.length;
+
 return (
     <main className="flex-1 font-manrope">
         {/* VISTA DE IMPRESIÓN (OCULTA EN WEB) */}
@@ -948,6 +974,124 @@ return (
                     </div>
             </div>
 
+            {/* Contactos de Referencia - card expandible con todos los teléfonos/direcciones
+                cargados en Recepción y Ampliación, para no tener que entrar a cada pestaña */}
+            <div className="bg-white dark:bg-zinc-900 border border-outline-variant dark:border-[#333] rounded-2xl shadow-sm mb-8 overflow-hidden">
+                <button
+                    onClick={() => setIsContactosOpen(!isContactosOpen)}
+                    className="w-full flex items-center justify-between gap-3 p-4 hover:bg-slate-50 dark:hover:bg-zinc-800/50 transition-colors"
+                >
+                    <div className="flex items-center gap-3">
+                        <div className="size-9 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary">
+                            <span className="material-symbols-outlined text-xl">contact_phone</span>
+                        </div>
+                        <div className="text-left">
+                            <p className="font-title-md text-sm font-bold text-on-surface dark:text-white leading-none">Contactos de Referencia</p>
+                            <p className="text-[11px] text-on-surface-variant mt-1">Teléfonos y direcciones registrados en el caso</p>
+                        </div>
+                        {totalContactos > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-secondary/10 text-secondary text-[11px] font-black">{totalContactos}</span>
+                        )}
+                    </div>
+                    <span className={`material-symbols-outlined text-on-surface-variant transition-transform ${isContactosOpen ? 'rotate-180' : ''}`}>expand_more</span>
+                </button>
+
+                {isContactosOpen && (
+                    <div className="border-t border-outline-variant dark:border-[#333] p-4 space-y-5">
+                        {tieneValor(ingreso.nino_domicilio) && (
+                            <div className="flex items-start gap-2 text-sm">
+                                <span className="material-symbols-outlined text-base text-on-surface-variant mt-0.5">home_pin</span>
+                                <div>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant">Domicilio General del Caso</p>
+                                    <p className="font-semibold text-on-surface dark:text-white">{ingreso.nino_domicilio}{ingreso.nino_localidad ? `, ${ingreso.nino_localidad}` : ''}</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {contactosFamilia.length > 0 && (
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-2">Grupo Familiar / Conviviente</p>
+                                <div className="space-y-2">
+                                    {contactosFamilia.map((m: any, i: number) => (
+                                        <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 text-sm">
+                                            <span className="font-bold text-on-surface dark:text-white">{m.nombre} {m.apellido}</span>
+                                            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-700 text-[10px] font-black uppercase">{m.vinculo}</span>
+                                            {tieneValor(m.telefono) && (
+                                                <a href={`tel:${m.telefono}`} className="flex items-center gap-1 text-secondary font-semibold hover:underline">
+                                                    <span className="material-symbols-outlined text-sm">call</span>{m.telefono}
+                                                </a>
+                                            )}
+                                            {tieneValor(m.direccion) && (
+                                                <span className="flex items-center gap-1 text-on-surface-variant">
+                                                    <span className="material-symbols-outlined text-sm">location_on</span>{m.direccion}
+                                                </span>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {contactosReferentes.length > 0 && (
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-2">Referentes / Red de Apoyo</p>
+                                <div className="space-y-2">
+                                    {contactosReferentes.map((r: any, i: number) => (
+                                        <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 text-sm">
+                                            <span className="font-bold text-on-surface dark:text-white">{r.nombre} {r.apellido}</span>
+                                            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-700 text-[10px] font-black uppercase">{r.vinculo}</span>
+                                            {tieneValor(r.telefono) && (
+                                                <a href={`tel:${r.telefono}`} className="flex items-center gap-1 text-secondary font-semibold hover:underline">
+                                                    <span className="material-symbols-outlined text-sm">call</span>{r.telefono}
+                                                </a>
+                                            )}
+                                            {tieneValor(r.direccion) && (
+                                                <span className="flex items-center gap-1 text-on-surface-variant">
+                                                    <span className="material-symbols-outlined text-sm">location_on</span>{r.direccion}
+                                                </span>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {contactosAmpliacion.length > 0 && (
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-2">Registrados en Ampliación de Información</p>
+                                <div className="space-y-2">
+                                    {contactosAmpliacion.map((inter: any, i: number) => (
+                                        <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 text-sm">
+                                            <span className="font-bold text-on-surface dark:text-white">
+                                                {inter.tipo_entrevistado === 'Institución' ? inter.nombre_institucion : inter.entrevistado_nombre}
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-700 text-[10px] font-black uppercase">
+                                                {inter.tipo_entrevistado === 'Institución' ? inter.tipo_entrevistado : `${inter.vinculo} • ${inter.tipo_entrevistado}`}
+                                            </span>
+                                            {tieneValor(inter.telefono) && (
+                                                <a href={`tel:${inter.telefono}`} className="flex items-center gap-1 text-secondary font-semibold hover:underline">
+                                                    <span className="material-symbols-outlined text-sm">call</span>{inter.telefono}
+                                                </a>
+                                            )}
+                                            {tieneValor(inter.direccion) && (
+                                                <span className="flex items-center gap-1 text-on-surface-variant">
+                                                    <span className="material-symbols-outlined text-sm">location_on</span>{inter.direccion}
+                                                </span>
+                                            )}
+                                            <span className="text-[10px] text-on-surface-variant ml-auto">Cargado: {format(new Date(inter.fecha + 'T12:00:00'), "dd/MM/yyyy", { locale: es })}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {totalContactos === 0 && !tieneValor(ingreso.nino_domicilio) && (
+                            <p className="text-sm text-on-surface-variant italic">Todavía no se cargó ningún teléfono o dirección de contacto para este caso.</p>
+                        )}
+                    </div>
+                )}
+            </div>
+
             {/* Main Area: High Preponderance Section */}
             <div className="bg-white dark:bg-zinc-900 border border-[#f0f2f5] dark:border-[#333] rounded-2xl overflow-hidden shadow-md flex flex-col min-h-[500px]">
                     {/* Stepper Integrated as a Header of the Work Section */}
@@ -1154,7 +1298,7 @@ return (
                                                                 <div className={`size-3 rounded-full ${inter.asistencia === 'Asistió' ? 'bg-emerald-500' : 'bg-rose-500'}`}></div>
                                                                 <div>
                                                                     <p className="text-sm font-bold text-slate-800 dark:text-white uppercase tracking-tight">{inter.entrevistado_nombre}</p>
-                                                                    <p className="text-[10px] text-slate-500 font-medium">{format(new Date(inter.fecha), "dd MMM yyyy", { locale: es })} • {inter.vinculo}</p>
+                                                                    <p className="text-[10px] text-slate-500 font-medium">{format(new Date(inter.fecha + 'T12:00:00'), "dd MMM yyyy", { locale: es })}{inter.tipo_entrevistado !== 'Institución' ? ` • ${inter.vinculo}` : ''}</p>
                                                                 </div>
                                                             </div>
                                                             <Link to={`/expedientes/${ingreso.expediente_id}/ampliacion/${ingreso.id}`} className="p-2 text-slate-300 group-hover:text-secondary transition-colors">
@@ -1865,7 +2009,7 @@ return (
                                                     <div className="mt-4 text-center">
                                                         <h3 className="text-xl font-bold text-slate-800 dark:text-white">Ampliación</h3>
                                                         <p className="text-sm text-slate-500 font-semibold">
-                                                            {format(new Date(ingreso.intervenciones[ingreso.intervenciones.length - 1].fecha), "dd MMM", { locale: es })} - {format(new Date(ingreso.intervenciones[0].fecha), "dd MMM yyyy", { locale: es })}
+                                                            {format(new Date(ingreso.intervenciones[ingreso.intervenciones.length - 1].fecha + 'T12:00:00'), "dd MMM", { locale: es })} - {format(new Date(ingreso.intervenciones[0].fecha + 'T12:00:00'), "dd MMM yyyy", { locale: es })}
                                                         </p>
                                                     </div>
 
@@ -1877,7 +2021,7 @@ return (
                                                                     <p className="text-sm font-bold">{inter.modalidad}</p>
                                                                 </div>
                                                                 <p className="text-xs text-slate-500">
-                                                                    {inter.entrevistado_nombre} • {inter.vinculo}
+                                                                    {inter.entrevistado_nombre}{inter.tipo_entrevistado !== 'Institución' ? ` • ${inter.vinculo}` : ''}
                                                                 </p>
                                                             </div>
                                                         ))}

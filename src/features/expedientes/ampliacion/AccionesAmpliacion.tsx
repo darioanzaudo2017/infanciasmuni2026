@@ -50,9 +50,8 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
     const [newIntervencion, setNewIntervencion] = useState({
         tipo_entrevistado: 'Adulto',
         fecha: format(new Date(), 'yyyy-MM-dd'),
-        hora: format(new Date(), 'HH:mm'),
         entrevistado_nombre: '',
-        vinculo: 'Padre/Madre',
+        vinculo: 'Madre',
         convive: false,
         telefono: '',
         dni: '',
@@ -72,7 +71,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
 
     const participanteVacio = (): Participante => ({
         nombre: '',
-        vinculo: 'Padre/Madre',
+        vinculo: 'Madre',
         tipo_entrevistado: 'Adulto',
         dni: '',
         edad: '',
@@ -87,6 +86,21 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
         setNewIntervencion(prev => {
             const updated = [...prev.participantes];
             updated[idx] = { ...updated[idx], [field]: value };
+            return { ...prev, participantes: updated };
+        });
+    };
+
+    // Al cambiar el tipo de un participante hay que resetear el Vínculo: si no, queda
+    // guardado el valor viejo (ej. "Madre") aunque se pase a "Institución", que no tiene
+    // ningún vínculo familiar real.
+    const updateParticipanteTipo = (idx: number, tipo: string) => {
+        setNewIntervencion(prev => {
+            const updated = [...prev.participantes];
+            updated[idx] = {
+                ...updated[idx],
+                tipo_entrevistado: tipo,
+                vinculo: tipo === 'Institución' ? '' : tipo === 'NNyA' ? 'NNyA' : 'Madre'
+            };
             return { ...prev, participantes: updated };
         });
     };
@@ -126,7 +140,6 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
         setNewIntervencion({
             tipo_entrevistado: item.tipo_entrevistado,
             fecha: item.fecha,
-            hora: item.hora,
             entrevistado_nombre: item.entrevistado_nombre,
             vinculo: item.vinculo,
             convive: item.convive,
@@ -284,7 +297,6 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                 ingreso_id: ingreso.id,
                 tipo_entrevistado: newIntervencion.tipo_entrevistado,
                 fecha: newIntervencion.fecha,
-                hora: newIntervencion.hora,
                 entrevistado_nombre: newIntervencion.entrevistado_nombre,
                 vinculo: newIntervencion.vinculo,
                 convive: newIntervencion.convive,
@@ -427,9 +439,8 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
             setNewIntervencion({
                 tipo_entrevistado: 'Adulto',
                 fecha: format(new Date(), 'yyyy-MM-dd'),
-                hora: format(new Date(), 'HH:mm'),
                 entrevistado_nombre: '',
-                vinculo: 'Padre/Madre',
+                vinculo: 'Madre',
                 convive: false,
                 telefono: '',
                 dni: '',
@@ -481,9 +492,8 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                 setNewIntervencion({
                                     tipo_entrevistado: 'Adulto',
                                     fecha: format(new Date(), 'yyyy-MM-dd'),
-                                    hora: format(new Date(), 'HH:mm'),
                                     entrevistado_nombre: '',
-                                    vinculo: 'Padre/Madre',
+                                    vinculo: 'Madre',
                                     convive: false,
                                     telefono: '',
                                     dni: '',
@@ -615,7 +625,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                                 <div>
                                                     <h3 className="text-sm sm:text-xl font-black text-[#111418] dark:text-white leading-tight uppercase tracking-tight break-words">{item.entrevistado_nombre}</h3>
                                                     <p className="text-[9px] sm:text-[10px] font-black text-primary uppercase mt-1 tracking-widest">
-                                                        {format(new Date(item.fecha), "dd MMM yyyy", { locale: es })} • {item.hora}
+                                                        {format(new Date(item.fecha + 'T12:00:00'), "dd MMM yyyy", { locale: es })}
                                                     </p>
                                                 </div>
                                                 <span className={`px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest border ${item.asistencia === 'Asistió' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
@@ -663,7 +673,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                                     ))}
                                                 </div>
                                                 <span className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">
-                                                    {item.vinculo} • {item.tipo_entrevistado}
+                                                    {item.tipo_entrevistado === 'Institución' ? item.tipo_entrevistado : `${item.vinculo} • ${item.tipo_entrevistado}`}
                                                 </span>
                                                 {(item.participantes || []).length > 0 && (
                                                     <span className="px-2 sm:px-3 py-0.5 sm:py-1 bg-primary/10 text-primary rounded-full text-[8px] sm:text-[9px] font-black uppercase tracking-widest flex items-center gap-1">
@@ -712,7 +722,14 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                         {['Adulto', 'NNyA', 'Institución'].map(type => (
                                             <button
                                                 key={type}
-                                                onClick={() => setNewIntervencion({ ...newIntervencion, tipo_entrevistado: type })}
+                                                onClick={() => setNewIntervencion({
+                                                    ...newIntervencion,
+                                                    tipo_entrevistado: type,
+                                                    // El Vínculo no tiene sentido para Institución, y los valores de
+                                                    // Adulto/NNyA no son intercambiables entre sí -- se resetea para
+                                                    // no guardar un vínculo que quedó de otro tipo seleccionado antes.
+                                                    vinculo: type === 'Institución' ? '' : type === 'NNyA' ? 'NNyA' : 'Madre'
+                                                })}
                                                 className={`flex-1 h-full rounded-xl text-xs font-black uppercase tracking-widest transition-all ${newIntervencion.tipo_entrevistado === type ? 'bg-white dark:bg-slate-700 text-primary shadow-sm' : 'text-slate-500'}`}
                                             >
                                                 {type}
@@ -720,25 +737,14 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                         ))}
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-4">
-                                        <label className="text-[10px] font-black text-[#60708a] uppercase tracking-widest">Fecha</label>
-                                        <input
-                                            className="w-full h-14 rounded-2xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-white px-4 text-sm font-bold focus:ring-2 focus:ring-primary outline-none"
-                                            type="date"
-                                            value={newIntervencion.fecha}
-                                            onChange={e => setNewIntervencion({ ...newIntervencion, fecha: e.target.value })}
-                                        />
-                                    </div>
-                                    <div className="space-y-4">
-                                        <label className="text-[10px] font-black text-[#60708a] uppercase tracking-widest">Hora</label>
-                                        <input
-                                            className="w-full h-14 rounded-2xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-white px-4 text-sm font-bold focus:ring-2 focus:ring-primary outline-none"
-                                            type="time"
-                                            value={newIntervencion.hora}
-                                            onChange={e => setNewIntervencion({ ...newIntervencion, hora: e.target.value })}
-                                        />
-                                    </div>
+                                <div className="space-y-4">
+                                    <label className="text-[10px] font-black text-[#60708a] uppercase tracking-widest">Fecha</label>
+                                    <input
+                                        className="w-full h-14 rounded-2xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-white px-4 text-sm font-bold focus:ring-2 focus:ring-primary outline-none"
+                                        type="date"
+                                        value={newIntervencion.fecha}
+                                        onChange={e => setNewIntervencion({ ...newIntervencion, fecha: e.target.value })}
+                                    />
                                 </div>
                             </section>
 
@@ -760,7 +766,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                                     onClick={() => setNewIntervencion({
                                                         ...newIntervencion,
                                                         entrevistado_nombre: `${p.nombre} ${p.apellido || ''}`.trim(),
-                                                        vinculo: p.vinculo || 'Padre/Madre',
+                                                        vinculo: p.vinculo || 'Madre',
                                                         convive: p.convive || false,
                                                         dni: p.dni?.toString() || '',
                                                         telefono: p.telefono || '',
@@ -953,7 +959,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                                                 ...prev,
                                                                 participantes: [...prev.participantes, {
                                                                     nombre: `${p.nombre} ${p.apellido || ''}`.trim(),
-                                                                    vinculo: p.vinculo || 'Padre/Madre',
+                                                                    vinculo: p.vinculo || 'Madre',
                                                                     tipo_entrevistado: 'Adulto',
                                                                     dni: p.dni?.toString() || '',
                                                                     edad: p.edad?.toString() || calculateAge(p.fecha_nacimiento),
@@ -1000,7 +1006,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                                             {['Adulto', 'NNyA', 'Institución'].map(type => (
                                                                 <button
                                                                     key={type}
-                                                                    onClick={() => updateParticipante(idx, 'tipo_entrevistado', type)}
+                                                                    onClick={() => updateParticipanteTipo(idx, type)}
                                                                     className={`flex-1 h-full rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${p.tipo_entrevistado === type ? 'bg-white dark:bg-slate-700 text-primary shadow-sm' : 'text-slate-500'}`}
                                                                 >
                                                                     {type}
@@ -1008,30 +1014,32 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                                             ))}
                                                         </div>
                                                     </div>
-                                                    <div className="space-y-1">
-                                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Vínculo</label>
-                                                        <select
-                                                            className="w-full h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-bold focus:ring-2 focus:ring-primary outline-none appearance-none"
-                                                            value={p.vinculo}
-                                                            onChange={e => updateParticipante(idx, 'vinculo', e.target.value)}
-                                                        >
-                                                            <option>Madre</option>
-                                                            <option>Padre</option>
-                                                            <option>Madre afín</option>
-                                                            <option>Padre afín</option>
-                                                            <option>Hermano/a</option>
-                                                            <option>Abuelo/a materno</option>
-                                                            <option>Abuelo/a paterno</option>
-                                                            <option>Tío/a materno</option>
-                                                            <option>Tío/a paterno</option>
-                                                            <option>Primo/a materno</option>
-                                                            <option>Primo/a paterno</option>
-                                                            <option>NNyA</option>
-                                                            <option>Referente afectivo</option>
-                                                            <option>Vecino/a</option>
-                                                            <option>Otro</option>
-                                                        </select>
-                                                    </div>
+                                                    {p.tipo_entrevistado !== 'Institución' && (
+                                                        <div className="space-y-1">
+                                                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Vínculo</label>
+                                                            <select
+                                                                className="w-full h-11 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-bold focus:ring-2 focus:ring-primary outline-none appearance-none"
+                                                                value={p.vinculo}
+                                                                onChange={e => updateParticipante(idx, 'vinculo', e.target.value)}
+                                                            >
+                                                                <option>Madre</option>
+                                                                <option>Padre</option>
+                                                                <option>Madre afín</option>
+                                                                <option>Padre afín</option>
+                                                                <option>Hermano/a</option>
+                                                                <option>Abuelo/a materno</option>
+                                                                <option>Abuelo/a paterno</option>
+                                                                <option>Tío/a materno</option>
+                                                                <option>Tío/a paterno</option>
+                                                                <option>Primo/a materno</option>
+                                                                <option>Primo/a paterno</option>
+                                                                <option>NNyA</option>
+                                                                <option>Referente afectivo</option>
+                                                                <option>Vecino/a</option>
+                                                                <option>Otro</option>
+                                                            </select>
+                                                        </div>
+                                                    )}
                                                     <div className="space-y-1">
                                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">DNI</label>
                                                         <input
@@ -1529,13 +1537,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                         <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
                                             <span className="material-symbols-outlined text-sm text-primary">calendar_today</span>
                                             <span className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
-                                                {format(new Date(selectedIntervencion.fecha), "dd MMMM yyyy", { locale: es })}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                                            <span className="material-symbols-outlined text-sm text-primary">schedule</span>
-                                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
-                                                {selectedIntervencion.hora} hs
+                                                {format(new Date(selectedIntervencion.fecha + 'T12:00:00'), "dd MMMM yyyy", { locale: es })}
                                             </span>
                                         </div>
                                     </div>
@@ -1544,7 +1546,7 @@ const AccionesAmpliacion: React.FC<AccionesProps> = ({ ingreso, planificacion, o
                                 <div className="flex flex-col items-end gap-2">
                                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Sujeto de Intervención</span>
                                     <p className="text-sm font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-4 py-2 rounded-xl border border-slate-100 dark:border-slate-700">
-                                        {selectedIntervencion.vinculo} • {selectedIntervencion.tipo_entrevistado}
+                                        {selectedIntervencion.tipo_entrevistado === 'Institución' ? selectedIntervencion.tipo_entrevistado : `${selectedIntervencion.vinculo} • ${selectedIntervencion.tipo_entrevistado}`}
                                     </p>
                                 </div>
                             </div>

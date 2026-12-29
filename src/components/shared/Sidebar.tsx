@@ -14,6 +14,34 @@ interface SidebarProps {
 // se reemplazan.
 const HISTORIAL_VERSIONES = [
     {
+        version: '1.2.4',
+        fecha: '29/12/2026',
+        cambios: [
+            {
+                titulo: 'Nueva card "Contactos de Referencia" en el Detalle de Legajo',
+                detalle: 'Card expandible en la cabecera del caso que junta en un solo lugar los teléfonos y direcciones ya cargados: domicilio general, grupo familiar/conviviente, referentes de red de apoyo y los entrevistados de Ampliación de Información. Los teléfonos son clickeables para llamar directamente.',
+            },
+        ],
+    },
+    {
+        version: '1.2.3',
+        fecha: '29/12/2026',
+        cambios: [
+            {
+                titulo: 'Fecha incorrecta al guardar una Acción de Ampliación',
+                detalle: 'Al guardar una acción con una fecha determinada, se mostraba un día antes del elegido (ej. 29/12 pasaba a verse como 28/12). Corregido en todas las pantallas y PDFs donde aparece esa fecha.',
+            },
+            {
+                titulo: 'Vínculo incorrecto para entrevistas a Instituciones',
+                detalle: 'Al registrar una acción con una institución como entrevistada, igual se mostraba un vínculo familiar ("Padre/Madre") que no correspondía. Ahora no se muestra ningún vínculo para ese tipo de entrevistado.',
+            },
+            {
+                titulo: 'Se eliminó el campo "Hora" de las Acciones de Ampliación',
+                detalle: 'Ya no se pide ni se muestra la hora al registrar una acción de ampliación, solo la fecha.',
+            },
+        ],
+    },
+    {
         version: '1.2.2',
         fecha: '23/12/2026',
         cambios: [
@@ -194,7 +222,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                     className="mt-2 px-2 flex flex-col gap-0.5 text-left hover:opacity-80 transition-opacity"
                 >
                     <p className="text-[11px] font-bold text-secondary uppercase tracking-tighter">Versión {HISTORIAL_VERSIONES[0].version} · Novedades</p>
-                    <p className="text-xs text-slate-500">Actualizado: 23/12/2026 18:40</p>
+                    <p className="text-xs text-slate-500">Actualizado: 29/12/2026</p>
                 </button>
             </div>
 

@@ -294,9 +294,9 @@ export const generateExpedientePDF = async (
                 startY: yPos,
                 head: [['Fecha', 'Entrevistado', 'Vínculo', 'Modalidad', 'Asistencia']],
                 body: ingreso.intervenciones.map((inter: any) => [
-                    format(new Date(inter.fecha), "dd/MM/yyyy", { locale: es }),
+                    format(new Date(inter.fecha + 'T12:00:00'), "dd/MM/yyyy", { locale: es }),
                     inter.entrevistado_nombre || 'N/A',
-                    inter.vinculo || 'N/A',
+                    inter.tipo_entrevistado === 'Institución' ? '-' : (inter.vinculo || 'N/A'),
                     inter.modalidad || 'N/A',
                     inter.asistencia || 'N/A'
                 ]),
@@ -318,7 +318,7 @@ export const generateExpedientePDF = async (
                         checkPageBreak(15);
                         doc.setFontSize(9);
                         doc.setFont('helvetica', 'bold');
-                        doc.text(`${format(new Date(inter.fecha), "dd/MM/yyyy", { locale: es })} - ${inter.entrevistado_nombre}:`, margin, yPos);
+                        doc.text(`${format(new Date(inter.fecha + 'T12:00:00'), "dd/MM/yyyy", { locale: es })} - ${inter.entrevistado_nombre}:`, margin, yPos);
                         yPos += 5;
                         doc.setFont('helvetica', 'normal');
                         const obsLines = doc.splitTextToSize(contenido, contentWidth);
@@ -585,10 +585,10 @@ export const generateExpedientePDF = async (
     if (ingreso.intervenciones && ingreso.intervenciones.length > 0) {
         const ampDetails = [
             `${ingreso.intervenciones.length} intervenciones realizadas`,
-            `Última: ${format(new Date(ingreso.intervenciones[0].fecha), "dd/MM/yyyy", { locale: es })}`
+            `Última: ${format(new Date(ingreso.intervenciones[0].fecha + 'T12:00:00'), "dd/MM/yyyy", { locale: es })}`
         ];
         const stageNum = ingreso.planificacion ? '3' : '2';
-        drawTimelineNode(stageNum, 'AMPLIACIÓN', format(new Date(ingreso.intervenciones[ingreso.intervenciones.length - 1].fecha), "dd/MM/yyyy", { locale: es }), ampDetails, true);
+        drawTimelineNode(stageNum, 'AMPLIACIÓN', format(new Date(ingreso.intervenciones[ingreso.intervenciones.length - 1].fecha + 'T12:00:00'), "dd/MM/yyyy", { locale: es }), ampDetails, true);
     }
 
     // Stage 4: Informe Síntesis (if exists)

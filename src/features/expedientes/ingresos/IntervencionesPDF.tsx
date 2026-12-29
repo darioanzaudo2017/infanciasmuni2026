@@ -115,10 +115,10 @@ const IntervencionesPDF: React.FC<IntervencionesPDFProps> = ({ ingreso, interven
                             <View style={styles.itemHeader}>
                                 <View>
                                     <Text style={styles.itemTitle}>{item.entrevistado_nombre || 'Sin nombre'}</Text>
-                                    <Text style={styles.itemMeta}>{item.vinculo} • {item.tipo_entrevistado}</Text>
+                                    <Text style={styles.itemMeta}>{item.tipo_entrevistado === 'Institución' ? item.tipo_entrevistado : `${item.vinculo} • ${item.tipo_entrevistado}`}</Text>
                                 </View>
                                 <View style={{ alignItems: 'flex-end' }}>
-                                    <Text style={styles.itemTitle}>{format(new Date(item.fecha), "dd/MM/yyyy", { locale: es })}</Text>
+                                    <Text style={styles.itemTitle}>{format(new Date(item.fecha + 'T12:00:00'), "dd/MM/yyyy", { locale: es })}</Text>
                                     <Text style={styles.itemMeta}>{item.asistencia}</Text>
                                 </View>
                             </View>
